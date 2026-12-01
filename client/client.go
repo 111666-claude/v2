@@ -287,6 +287,8 @@ func (c *Client) APIKeysContext(ctx context.Context) (APIKeys, error) {
 }
 
 // CreateAPIKey creates a new API key for the authenticated user.
+// The key gets the default full-access scope, like keys created before
+// read-only scopes existed.
 func (c *Client) CreateAPIKey(description string) (*APIKey, error) {
 	ctx, cancel := withDefaultTimeout()
 	defer cancel()
@@ -295,8 +297,23 @@ func (c *Client) CreateAPIKey(description string) (*APIKey, error) {
 
 // CreateAPIKeyContext creates a new API key for the authenticated user.
 func (c *Client) CreateAPIKeyContext(ctx context.Context, description string) (*APIKey, error) {
+	return c.CreateAPIKeyWithScopeContext(ctx, description, "")
+}
+
+// CreateAPIKeyWithScope creates a new API key with the given permission scope,
+// either APIKeyScopeReadWrite (full account access) or APIKeyScopeReadOnly
+// (read subscriptions, categories and articles only).
+func (c *Client) CreateAPIKeyWithScope(description, scope string) (*APIKey, error) {
+	ctx, cancel := withDefaultTimeout()
+	defer cancel()
+	return c.CreateAPIKeyWithScopeContext(ctx, description, scope)
+}
+
+// CreateAPIKeyWithScopeContext creates a new API key with the given permission scope.
+func (c *Client) CreateAPIKeyWithScopeContext(ctx context.Context, description, scope string) (*APIKey, error) {
 	body, err := c.request.Post(ctx, "/v1/api-keys", &APIKeyCreationRequest{
 		Description: description,
+		Scope:       scope,
 	})
 	if err != nil {
 		return nil, err

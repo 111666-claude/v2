@@ -478,8 +478,10 @@ func (s *Storage) AnotherUserWithFieldExists(userID int64, field, value string) 
 	return result
 }
 
-// UserByAPIKey returns the user associated with the given API key.
-func (s *Storage) UserByAPIKey(token string) (*model.User, error) {
+// UserByAPIKey returns the user associated with the given API key and the
+// canonical scope of that key. A nil user and an empty scope are returned
+// when no API key matches the token.
+func (s *Storage) UserByAPIKey(token string) (*model.User, string, error) {
 	query := `
 		SELECT
 			u.id,
@@ -512,7 +514,8 @@ func (s *Storage) UserByAPIKey(token string) (*model.User, error) {
 			u.block_filter_entry_rules,
 			u.keep_filter_entry_rules,
 			u.always_open_external_links,
-			u.open_external_links_in_new_tab
+			u.open_external_links_in_new_tab,
+			api_keys.scope
 		FROM
 			users u
 		INNER JOIN
@@ -520,12 +523,22 @@ func (s *Storage) UserByAPIKey(token string) (*model.User, error) {
 		WHERE
 			api_keys.token_hash = $1
 	`
-	return s.fetchUser(query, crypto.HashToken(token))
+	var user model.User
+	var scope string
+	err := s.db.QueryRow(query, crypto.HashToken(token)).Scan(append(userScanDestinations(&user), &scope)...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, "", nil
+	} else if err != nil {
+		return nil, "", fmt.Errorf(`store: unable to fetch user by API key: %v`, err)
+	}
+
+	return &user, scope, nil
 }
 
-func (s *Storage) fetchUser(query string, args ...any) (*model.User, error) {
-	var user model.User
-	err := s.db.QueryRow(query, args...).Scan(
+// userScanDestinations returns the scan destinations for the columns selected
+// by the user queries, in their fixed order.
+func userScanDestinations(user *model.User) []any {
+	return []any{
 		&user.ID,
 		&user.Username,
 		&user.IsAdmin,
@@ -557,7 +570,12 @@ func (s *Storage) fetchUser(query string, args ...any) (*model.User, error) {
 		&user.KeepFilterEntryRules,
 		&user.AlwaysOpenExternalLinks,
 		&user.OpenExternalLinksInNewTab,
-	)
+	}
+}
+
+func (s *Storage) fetchUser(query string, args ...any) (*model.User, error) {
+	var user model.User
+	err := s.db.QueryRow(query, args...).Scan(userScanDestinations(&user)...)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

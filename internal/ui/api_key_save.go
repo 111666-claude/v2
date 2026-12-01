@@ -24,6 +24,7 @@ func (h *handler) saveAPIKey(w http.ResponseWriter, r *http.Request) {
 	apiKeyForm := form.NewAPIKeyForm(r)
 	apiKeyCreationRequest := &model.APIKeyCreationRequest{
 		Description: apiKeyForm.Description,
+		Scope:       apiKeyForm.Scope,
 	}
 
 	if validationErr := validator.ValidateAPIKeyCreation(h.store, user.ID, apiKeyCreationRequest); validationErr != nil {
@@ -39,7 +40,7 @@ func (h *handler) saveAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiKey, err := h.store.CreateAPIKey(user.ID, apiKeyCreationRequest.Description)
+	apiKey, err := h.store.CreateAPIKey(user.ID, apiKeyCreationRequest.Description, apiKeyCreationRequest.Scope)
 	if err != nil {
 		response.HTMLServerError(w, r, err)
 		return

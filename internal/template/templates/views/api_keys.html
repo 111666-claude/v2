@@ -23,6 +23,12 @@
         <td>{{ .Description }}</td>
     </tr>
     <tr>
+        <th>{{ t "page.api_keys.table.scope" }}</th>
+        <td>
+            {{ if eq .Scope "readonly" }}{{ t "page.api_keys.scope.readonly" }}{{ else }}{{ t "page.api_keys.scope.readwrite" }}{{ end }}
+        </td>
+    </tr>
+    <tr>
         <th>{{ t "page.api_keys.table.last_used_at" }}</th>
         <td>
             {{ if .LastUsedAt }}

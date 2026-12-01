@@ -18,6 +18,13 @@
     <label for="form-description">{{ t "form.api_key.label.description" }}</label>
     <input type="text" name="description" id="form-description" value="{{ .form.Description }}" spellcheck="false" required autofocus>
 
+    <label for="form-scope">{{ t "form.api_key.label.scope" }}</label>
+    <select name="scope" id="form-scope">
+        <option value="readwrite"{{ if ne .form.Scope "readonly" }} selected{{ end }}>{{ t "form.api_key.scope.readwrite" }}</option>
+        <option value="readonly"{{ if eq .form.Scope "readonly" }} selected{{ end }}>{{ t "form.api_key.scope.readonly" }}</option>
+    </select>
+    <div class="form-help">{{ t "form.api_key.scope.help" }}</div>
+
     <div class="buttons">
         <button type="submit" class="button button-primary" data-label-loading="{{ t "form.submit.saving" }}">{{ t "action.save" }}</button> {{ t "action.or" }} <a href="{{ routePath "/keys" }}">{{ t "action.cancel" }}</a>
     </div>

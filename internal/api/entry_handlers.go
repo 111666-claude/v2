@@ -523,6 +523,10 @@ func (h *handler) fetchContentHandler(w http.ResponseWriter, r *http.Request) {
 
 	shouldUpdateContent := request.QueryBoolParam(r, "update_content", false)
 	if shouldUpdateContent {
+		if request.IsReadOnlyAPIKey(r) {
+			response.JSONForbidden(w, r)
+			return
+		}
 		if err := h.store.UpdateEntryTitleAndContent(entry); err != nil {
 			response.JSONServerError(w, r, err)
 			return

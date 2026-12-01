@@ -1,4 +1,12 @@
 {
+    "error.api_key_invalid_scope": "無效的 API 金鑰權限範圍。",
+    "form.api_key.label.scope": "權限範圍",
+    "form.api_key.scope.readwrite": "完整權限（可讀可寫）",
+    "form.api_key.scope.readonly": "唯讀（可讀取訂閱、分類和文章）",
+    "form.api_key.scope.help": "唯讀金鑰可以讀取訂閱、分類和文章，但不能修改條目狀態、訂閱、帳戶設定或 API 金鑰。舊金鑰保持完整權限不變。",
+    "page.api_keys.table.scope": "權限",
+    "page.api_keys.scope.readwrite": "完整權限（可讀可寫）",
+    "page.api_keys.scope.readonly": "唯讀",
     "action.cancel": "取消",
     "action.documentation": "說明文件：%s",
     "action.download": "下載",

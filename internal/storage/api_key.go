@@ -4,6 +4,7 @@
 package storage // import "miniflux.app/v2/internal/storage"
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 
@@ -36,7 +37,7 @@ func (s *Storage) SetAPIKeyUsedTimestamp(userID int64, token string) error {
 func (s *Storage) APIKeys(userID int64) (model.APIKeys, error) {
 	query := `
 		SELECT
-			id, user_id, description, last_used_at, created_at
+			id, user_id, description, scope, last_used_at, created_at
 		FROM
 			api_keys
 		WHERE
@@ -56,6 +57,7 @@ func (s *Storage) APIKeys(userID int64) (model.APIKeys, error) {
 			&apiKey.ID,
 			&apiKey.UserID,
 			&apiKey.Description,
+			&apiKey.Scope,
 			&apiKey.LastUsedAt,
 			&apiKey.CreatedAt,
 		); err != nil {
@@ -68,26 +70,34 @@ func (s *Storage) APIKeys(userID int64) (model.APIKeys, error) {
 	return apiKeys, nil
 }
 
-// CreateAPIKey inserts a new API key and returns it with its token, which is not stored and cannot be read again.
-func (s *Storage) CreateAPIKey(userID int64, description string) (*model.APIKey, error) {
+// CreateAPIKey inserts a new API key with the given permission scope and returns
+// it with its token, which is not stored and cannot be read again.
+// An empty scope is stored as read-write for backward compatibility.
+func (s *Storage) CreateAPIKey(userID int64, description, scope string) (*model.APIKey, error) {
+	if scope == "" {
+		scope = model.APIKeyScopeReadWrite
+	}
+
 	query := `
 		INSERT INTO api_keys
-			(user_id, token_hash, description)
+			(user_id, token_hash, description, scope)
 		VALUES
-			($1, $2, $3)
+			($1, $2, $3, $4)
 		RETURNING
-			id, user_id, description, last_used_at, created_at
+			id, user_id, description, scope, last_used_at, created_at
 	`
-	apiKey := model.APIKey{Token: crypto.GenerateRandomStringHex(32)}
+	apiKey := model.APIKey{Token: crypto.GenerateRandomStringHex(32), Scope: scope}
 	err := s.db.QueryRow(
 		query,
 		userID,
 		crypto.HashToken(apiKey.Token),
 		description,
+		scope,
 	).Scan(
 		&apiKey.ID,
 		&apiKey.UserID,
 		&apiKey.Description,
+		&apiKey.Scope,
 		&apiKey.LastUsedAt,
 		&apiKey.CreatedAt,
 	)
@@ -115,4 +125,21 @@ func (s *Storage) DeleteAPIKey(userID, keyID int64) error {
 	}
 
 	return nil
+}
+
+// APIKeyScopeByToken returns the canonical scope of the API key matching the
+// given plaintext token. It returns an empty string when no key matches.
+func (s *Storage) APIKeyScopeByToken(token string) (string, error) {
+	var scope string
+	err := s.db.QueryRow(
+		`SELECT scope FROM api_keys WHERE token_hash=$1`,
+		crypto.HashToken(token),
+	).Scan(&scope)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf(`store: unable to fetch API Key scope: %v`, err)
+	}
+	return scope, nil
 }

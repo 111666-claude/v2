@@ -29,7 +29,7 @@ func (h *handler) createAPIKeyHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiKey, err := h.store.CreateAPIKey(userID, apiKeyCreationRequest.Description)
+	apiKey, err := h.store.CreateAPIKey(userID, apiKeyCreationRequest.Description, apiKeyCreationRequest.Scope)
 	if err != nil {
 		response.JSONServerError(w, r, err)
 		return

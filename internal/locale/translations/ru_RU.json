@@ -1,4 +1,12 @@
 {
+    "error.api_key_invalid_scope": "Invalid API key permission scope.",
+    "form.api_key.label.scope": "Permission Scope",
+    "form.api_key.scope.readwrite": "Full access (read and write)",
+    "form.api_key.scope.readonly": "Read-only (read subscriptions, categories and articles)",
+    "form.api_key.scope.help": "Read-only keys can read subscriptions, categories and articles, but cannot change entry states, subscriptions, account settings or API keys. Existing keys keep full access.",
+    "page.api_keys.table.scope": "Permissions",
+    "page.api_keys.scope.readwrite": "Full access (read and write)",
+    "page.api_keys.scope.readonly": "Read-only",
     "action.cancel": "закрыть",
     "action.documentation": "Документация: %s",
     "action.download": "Загрузить",

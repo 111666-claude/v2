@@ -11,11 +11,13 @@ import (
 // APIKeyForm represents the API Key form.
 type APIKeyForm struct {
 	Description string
+	Scope       string
 }
 
 // NewAPIKeyForm returns a new APIKeyForm.
 func NewAPIKeyForm(r *http.Request) *APIKeyForm {
 	return &APIKeyForm{
 		Description: strings.TrimSpace(r.FormValue("description")),
+		Scope:       strings.TrimSpace(r.FormValue("scope")),
 	}
 }

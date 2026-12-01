@@ -50,7 +50,7 @@ func (m *middleware) validateAPIKeyAuth(next http.Handler) http.Handler {
 			return
 		}
 
-		user, err := m.store.UserByAPIKey(token)
+		user, scope, err := m.store.UserByAPIKey(token)
 		if err != nil {
 			response.JSONServerError(w, r, err)
 			return
@@ -72,6 +72,7 @@ func (m *middleware) validateAPIKeyAuth(next http.Handler) http.Handler {
 			slog.String("client_ip", clientIP),
 			slog.String("user_agent", r.UserAgent()),
 			slog.String("username", user.Username),
+			slog.String("scope", scope),
 			slog.String("request_uri", r.URL.Path),
 		)
 
@@ -83,9 +84,33 @@ func (m *middleware) validateAPIKeyAuth(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, request.UserTimezoneContextKey, user.Timezone)
 		ctx = context.WithValue(ctx, request.IsAdminUserContextKey, user.IsAdmin)
 		ctx = context.WithValue(ctx, request.IsAuthenticatedContextKey, true)
+		ctx = context.WithValue(ctx, request.APIKeyScopeContextKey, scope)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// denyReadOnlyScope guards state-changing HTTP routes against read-only API
+// keys. It reads the scope from the authentication context populated by
+// validateAPIKeyAuth, so the decision is made on the actual authenticated
+// request rather than at key creation time. Basic Auth and full-access keys
+// carry no read-only scope and are unaffected.
+func (m *middleware) denyReadOnlyScope(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if request.IsReadOnlyAPIKey(r) {
+			slog.Warn("[API] Read-only API key is not allowed to perform this operation",
+				slog.Bool("permission_denied", true),
+				slog.String("client_ip", request.ClientIP(r)),
+				slog.Int64("user_id", request.UserID(r)),
+				slog.String("method", r.Method),
+				slog.String("request_uri", r.URL.Path),
+			)
+			response.JSONForbidden(w, r)
+			return
+		}
+
+		next(w, r)
+	}
 }
 
 func (m *middleware) validateBasicAuth(next http.Handler) http.Handler {

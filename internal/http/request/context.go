@@ -22,7 +22,25 @@ const (
 	WebSessionContextKey
 	ClientIPContextKey
 	GoogleReaderTokenKey
+	// APIKeyScopeContextKey stores the canonical scope of the API key that
+	// authenticated the request (model.APIKeyScopeReadWrite or
+	// model.APIKeyScopeReadOnly). It is unset for Basic Auth and web sessions,
+	// which always have full account permissions.
+	APIKeyScopeContextKey
 )
+
+// APIKeyScope returns the permission scope of the API key used to authenticate
+// the request, or an empty string when the request was not authenticated with
+// an API key.
+func APIKeyScope(r *http.Request) string {
+	return getContextStringValue(r, APIKeyScopeContextKey)
+}
+
+// IsReadOnlyAPIKey reports whether the request was authenticated with a
+// read-only API key.
+func IsReadOnlyAPIKey(r *http.Request) bool {
+	return APIKeyScope(r) == model.APIKeyScopeReadOnly
+}
 
 // WebSession returns the current web session from the request context, if present.
 func WebSession(r *http.Request) *model.WebSession {

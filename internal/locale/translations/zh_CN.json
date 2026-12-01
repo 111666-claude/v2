@@ -1,4 +1,12 @@
 {
+    "error.api_key_invalid_scope": "无效的 API 密钥权限范围。",
+    "form.api_key.label.scope": "权限范围",
+    "form.api_key.scope.readwrite": "完整权限（可读可写）",
+    "form.api_key.scope.readonly": "只读（可读取订阅、分类和文章）",
+    "form.api_key.scope.help": "只读密钥可以读取订阅、分类和文章，但不能修改条目状态、订阅、账户设置或 API 密钥。旧密钥保持完整权限不变。",
+    "page.api_keys.table.scope": "权限",
+    "page.api_keys.scope.readwrite": "完整权限（可读可写）",
+    "page.api_keys.scope.readonly": "只读",
     "action.cancel": "取消",
     "action.documentation": "文档：%s",
     "action.download": "下载",

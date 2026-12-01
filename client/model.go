@@ -403,6 +403,7 @@ type APIKey struct {
 	UserID      int64      `json:"user_id"`
 	Token       string     `json:"token,omitempty"` // Only returned by CreateAPIKey.
 	Description string     `json:"description"`
+	Scope       string     `json:"scope"` // "readwrite" (full access) or "readonly".
 	LastUsedAt  *time.Time `json:"last_used_at"`
 	CreatedAt   time.Time  `json:"created_at"`
 }
@@ -411,9 +412,17 @@ type APIKey struct {
 type APIKeys []*APIKey
 
 // APIKeyCreationRequest represents the request to create an API key.
+// Scope is optional; an empty value creates a full-access key.
 type APIKeyCreationRequest struct {
 	Description string `json:"description"`
+	Scope       string `json:"scope,omitempty"`
 }
+
+// API key permission scopes accepted by the server.
+const (
+	APIKeyScopeReadWrite = "readwrite"
+	APIKeyScopeReadOnly  = "readonly"
+)
 
 // SetOptionalField returns a pointer to the given value so optional request fields can be marked as set.
 //

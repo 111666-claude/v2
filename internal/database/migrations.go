@@ -1617,4 +1617,15 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// API keys gain a permission scope. Existing keys default to
+		// 'readwrite', so their behavior is unchanged; new keys can opt
+		// into 'readonly' for third-party reading clients. The check
+		// constraint keeps unknown scopes out of the database.
+		_, err = tx.Exec(`
+			ALTER TABLE api_keys ADD COLUMN scope text NOT NULL DEFAULT 'readwrite';
+			ALTER TABLE api_keys ADD CONSTRAINT api_keys_scope_check CHECK (scope IN ('readwrite', 'readonly'));
+		`)
+		return err
+	},
 }

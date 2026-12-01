@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"miniflux.app/v2/internal/crypto"
+	"miniflux.app/v2/internal/model"
 )
 
 func TestCreateAPIKeyStoresOnlyTheTokenHash(t *testing.T) {
@@ -18,17 +19,21 @@ func TestCreateAPIKeyStoresOnlyTheTokenHash(t *testing.T) {
 	store := NewStorage(db)
 	userID := createTestUser(t, db)
 
-	apiKey, err := store.CreateAPIKey(userID, "Test")
+	apiKey, err := store.CreateAPIKey(userID, "Test", model.APIKeyScopeReadWrite)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(apiKey.Token) != 64 {
 		t.Fatalf(`Expected a 64-character token, got %q`, apiKey.Token)
 	}
+	if apiKey.Scope != model.APIKeyScopeReadWrite {
+		t.Fatalf(`Expected the created key to carry the read-write scope, got %q`, apiKey.Scope)
+	}
 
 	var storedRow string
 	var storedHash []byte
-	if err := db.QueryRow(`SELECT row_to_json(api_keys)::text, token_hash FROM api_keys WHERE id=$1`, apiKey.ID).Scan(&storedRow, &storedHash); err != nil {
+	var storedScope string
+	if err := db.QueryRow(`SELECT row_to_json(api_keys)::text, token_hash, scope FROM api_keys WHERE id=$1`, apiKey.ID).Scan(&storedRow, &storedHash, &storedScope); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(storedRow, apiKey.Token) {
@@ -37,18 +42,24 @@ func TestCreateAPIKeyStoresOnlyTheTokenHash(t *testing.T) {
 	if !bytes.Equal(storedHash, crypto.HashToken(apiKey.Token)) {
 		t.Errorf(`Expected the SHA-256 digest of the token to be stored`)
 	}
+	if storedScope != model.APIKeyScopeReadWrite {
+		t.Errorf(`Expected the stored scope to be %q, got %q`, model.APIKeyScopeReadWrite, storedScope)
+	}
 
-	user, err := store.UserByAPIKey(apiKey.Token)
+	user, scope, err := store.UserByAPIKey(apiKey.Token)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if user == nil || user.ID != userID {
 		t.Fatalf(`Expected the token to authenticate user %d, got %+v`, userID, user)
 	}
+	if scope != model.APIKeyScopeReadWrite {
+		t.Fatalf(`Expected the authentication lookup to return scope %q, got %q`, model.APIKeyScopeReadWrite, scope)
+	}
 
 	// The stored digest must not be usable as an API key.
-	if user, err := store.UserByAPIKey(hex.EncodeToString(storedHash)); err != nil || user != nil {
-		t.Errorf(`Expected no user for the stored digest, got %+v (error: %v)`, user, err)
+	if user, scope, err := store.UserByAPIKey(hex.EncodeToString(storedHash)); err != nil || user != nil || scope != "" {
+		t.Errorf(`Expected no user and no scope for the stored digest, got user=%+v scope=%q (error: %v)`, user, scope, err)
 	}
 
 	apiKeys, err := store.APIKeys(userID)
@@ -57,6 +68,69 @@ func TestCreateAPIKeyStoresOnlyTheTokenHash(t *testing.T) {
 	}
 	if len(apiKeys) != 1 || apiKeys[0].Token != "" {
 		t.Errorf(`Expected one API key without its token, got %+v`, apiKeys)
+	}
+	if apiKeys[0].Scope != model.APIKeyScopeReadWrite {
+		t.Errorf(`Expected the listed key to expose its scope, got %+v`, apiKeys[0])
+	}
+}
+
+func TestCreateReadOnlyAPIKeyPersistsScope(t *testing.T) {
+	db := openTestDatabase(t)
+	store := NewStorage(db)
+	userID := createTestUser(t, db)
+
+	apiKey, err := store.CreateAPIKey(userID, "Read-only", model.APIKeyScopeReadOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if apiKey.Scope != model.APIKeyScopeReadOnly {
+		t.Fatalf(`Expected the read-only scope to be returned, got %q`, apiKey.Scope)
+	}
+
+	user, scope, err := store.UserByAPIKey(apiKey.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user == nil || user.ID != userID {
+		t.Fatalf(`Expected the read-only token to authenticate user %d, got %+v`, userID, user)
+	}
+	if scope != model.APIKeyScopeReadOnly {
+		t.Fatalf(`Expected scope %q, got %q`, model.APIKeyScopeReadOnly, scope)
+	}
+
+	apiKeys, err := store.APIKeys(userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(apiKeys) != 1 || apiKeys[0].Scope != model.APIKeyScopeReadOnly {
+		t.Fatalf(`Expected the listed key to be read-only, got %+v`, apiKeys)
+	}
+}
+
+// TestLegacyAPIKeysDefaultToReadWrite covers rows inserted before the scope
+// column existed: the migration default must keep their full access.
+func TestLegacyAPIKeysDefaultToReadWrite(t *testing.T) {
+	db := openTestDatabase(t)
+	store := NewStorage(db)
+	userID := createTestUser(t, db)
+
+	legacyToken := crypto.GenerateRandomStringHex(32)
+	if _, err := db.Exec(
+		`INSERT INTO api_keys (user_id, token_hash, description) VALUES ($1, sha256(convert_to($2, 'UTF8')), 'Legacy')`,
+		userID, legacyToken,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	user, scope, err := store.UserByAPIKey(legacyToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user == nil || user.ID != userID {
+		t.Fatalf(`Expected the legacy token to authenticate user %d, got %+v`, userID, user)
+	}
+	if scope != model.APIKeyScopeReadWrite {
+		t.Fatalf(`Expected a legacy key to keep the read-write scope, got %q`, scope)
 	}
 }
 
@@ -74,12 +148,15 @@ func TestUserByAPIKeyFindsKeysHashedByTheMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user, err := store.UserByAPIKey(legacyToken)
+	user, scope, err := store.UserByAPIKey(legacyToken)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if user == nil || user.ID != userID {
 		t.Fatalf(`Expected the migrated token to authenticate user %d, got %+v`, userID, user)
+	}
+	if scope != model.APIKeyScopeReadWrite {
+		t.Fatalf(`Expected the migrated legacy key to keep full access, got scope %q`, scope)
 	}
 
 	if err := store.SetAPIKeyUsedTimestamp(userID, legacyToken); err != nil {

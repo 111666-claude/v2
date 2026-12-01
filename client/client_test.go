@@ -411,6 +411,55 @@ func TestCreateAPIKey(t *testing.T) {
 	}
 }
 
+func TestCreateAPIKeyWithScope(t *testing.T) {
+	expected := &APIKey{
+		ID:          43,
+		Token:       "read-only-token",
+		Description: "reader key",
+		Scope:       APIKeyScopeReadOnly,
+	}
+	client := NewClientWithOptions(
+		"http://mf",
+		WithHTTPClient(
+			newFakeHTTPClient(t, func(t *testing.T, req *http.Request) *http.Response {
+				expectRequest(t, http.MethodPost, "http://mf/v1/api-keys", func(r io.Reader) {
+					expectFromJSON(t, r, &APIKeyCreationRequest{
+						Description: "reader key",
+						Scope:       APIKeyScopeReadOnly,
+					})
+				}, req)
+				return jsonResponseFrom(t, http.StatusCreated, http.Header{}, expected)
+			})))
+	res, err := client.CreateAPIKeyWithScopeContext(t.Context(), "reader key", APIKeyScopeReadOnly)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if !reflect.DeepEqual(res, expected) {
+		t.Fatalf("Expected %+v, got %+v", expected, res)
+	}
+}
+
+func TestCreateAPIKeyWithoutScopeOmitsScopeField(t *testing.T) {
+	client := NewClientWithOptions(
+		"http://mf",
+		WithHTTPClient(
+			newFakeHTTPClient(t, func(t *testing.T, req *http.Request) *http.Response {
+				expectRequest(t, http.MethodPost, "http://mf/v1/api-keys", func(r io.Reader) {
+					payload, err := io.ReadAll(r)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if string(payload) != `{"description":"legacy"}` {
+						t.Fatalf(`Expected the legacy request body without a scope field, got %s`, payload)
+					}
+				}, req)
+				return jsonResponseFrom(t, http.StatusCreated, http.Header{}, &APIKey{ID: 1, Description: "legacy"})
+			})))
+	if _, err := client.CreateAPIKeyContext(t.Context(), "legacy"); err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+}
+
 func TestDeleteAPIKey(t *testing.T) {
 	client := NewClientWithOptions(
 		"http://mf",
