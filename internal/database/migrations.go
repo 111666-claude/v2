@@ -1590,4 +1590,41 @@ var migrations = [...]func(tx *sql.Tx) error{
 		_, err = tx.Exec(sql)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Persistent outbox for new-article webhook events. Each row carries
+		// the stable event ID sent in the X-Miniflux-Event-ID header and the
+		// exact signed JSON body, so retries and process restarts can resume
+		// delivery without the original in-memory entries.
+		_, err = tx.Exec(`
+			CREATE TABLE IF NOT EXISTS webhook_deliveries (
+				id BIGSERIAL PRIMARY KEY,
+				event_id TEXT NOT NULL UNIQUE,
+				user_id BIGINT NOT NULL,
+				feed_id BIGINT NOT NULL DEFAULT 0,
+				event_type TEXT NOT NULL DEFAULT 'new_entries',
+				webhook_url TEXT NOT NULL,
+				webhook_secret TEXT NOT NULL DEFAULT '',
+				payload TEXT NOT NULL,
+				status TEXT NOT NULL DEFAULT 'pending'
+					CHECK (status IN ('pending', 'succeeded', 'failed')),
+				attempts INTEGER NOT NULL DEFAULT 0,
+				last_error TEXT NOT NULL DEFAULT '',
+				next_attempt_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+				created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+				updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+				delivered_at TIMESTAMP WITH TIME ZONE
+			);
+
+			CREATE INDEX IF NOT EXISTS webhook_deliveries_due_idx
+				ON webhook_deliveries (next_attempt_at, id)
+				WHERE status = 'pending';
+
+			CREATE INDEX IF NOT EXISTS webhook_deliveries_status_idx
+				ON webhook_deliveries (status);
+
+			CREATE INDEX IF NOT EXISTS webhook_deliveries_created_at_idx
+				ON webhook_deliveries (created_at);
+		`)
+		return err
+	},
 }

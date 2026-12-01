@@ -36,6 +36,7 @@ import (
 	"miniflux.app/v2/internal/integration/wallabag"
 	"miniflux.app/v2/internal/integration/webhook"
 	"miniflux.app/v2/internal/model"
+	"miniflux.app/v2/internal/storage"
 )
 
 // SendEntry sends the entry to third-party providers when the user click on "Save".
@@ -507,7 +508,20 @@ func SendEntry(entry *model.Entry, userIntegrations *model.Integration) {
 }
 
 // PushEntries pushes a list of entries to activated third-party providers during feed refreshes.
+//
+// Without a storage handle the webhook event is sent directly (the legacy
+// behavior). Production feed refreshes call PushEntriesWithStore so webhook
+// events are persisted for durable retries.
 func PushEntries(feed *model.Feed, entries model.Entries, userIntegrations *model.Integration) {
+	PushEntriesWithStore(nil, feed, entries, userIntegrations)
+}
+
+// PushEntriesWithStore pushes new entries to every activated provider. When
+// store is non-nil, the new-article webhook event is first written to the
+// persistent delivery queue; the background dispatcher delivers it with
+// retries and survives process restarts. If the queue write fails, the event
+// is sent directly as a best-effort fallback.
+func PushEntriesWithStore(store *storage.Storage, feed *model.Feed, entries model.Entries, userIntegrations *model.Integration) {
 	if userIntegrations.MatrixBotEnabled {
 		slog.Debug("Sending new entries to Matrix",
 			slog.Int64("user_id", userIntegrations.UserID),
@@ -533,28 +547,7 @@ func PushEntries(feed *model.Feed, entries model.Entries, userIntegrations *mode
 		}
 	}
 	if userIntegrations.WebhookEnabled {
-		var webhookURL string
-		if feed.WebhookURL != "" {
-			webhookURL = feed.WebhookURL
-		} else {
-			webhookURL = userIntegrations.WebhookURL
-		}
-
-		slog.Debug("Sending new entries to Webhook",
-			slog.Int64("user_id", userIntegrations.UserID),
-			slog.Int("nb_entries", len(entries)),
-			slog.Int64("feed_id", feed.ID),
-		)
-
-		webhookClient := webhook.NewClient(webhookURL, userIntegrations.WebhookSecret)
-		if err := webhookClient.SendNewEntriesWebhookEvent(feed, entries); err != nil {
-			slog.Warn("Unable to send new entries to Webhook",
-				slog.Int64("user_id", userIntegrations.UserID),
-				slog.Int("nb_entries", len(entries)),
-				slog.Int64("feed_id", feed.ID),
-				slog.Any("error", err),
-			)
-		}
+		pushNewEntriesToWebhook(store, feed, entries, userIntegrations)
 	}
 
 	if userIntegrations.NtfyEnabled && feed.NtfyEnabled {
@@ -731,4 +724,62 @@ func PushEntries(feed *model.Feed, entries model.Entries, userIntegrations *mode
 			}
 		}
 	}
+}
+
+// pushNewEntriesToWebhook resolves the effective webhook endpoint (feed-level
+// override takes precedence over the user integration setting) and either
+// persists a durable delivery record or sends the event directly when no
+// storage handle is available.
+func pushNewEntriesToWebhook(store *storage.Storage, feed *model.Feed, entries model.Entries, userIntegrations *model.Integration) {
+	webhookURL := userIntegrations.WebhookURL
+	if feed.WebhookURL != "" {
+		webhookURL = feed.WebhookURL
+	}
+
+	slog.Debug("Sending new entries to Webhook",
+		slog.Int64("user_id", userIntegrations.UserID),
+		slog.Int("nb_entries", len(entries)),
+		slog.Int64("feed_id", feed.ID),
+	)
+
+	if store == nil {
+		webhookClient := webhook.NewClient(webhookURL, userIntegrations.WebhookSecret)
+		if err := webhookClient.SendNewEntriesWebhookEvent(feed, entries); err != nil {
+			slog.Warn("Unable to send new entries to Webhook",
+				slog.Int64("user_id", userIntegrations.UserID),
+				slog.Int("nb_entries", len(entries)),
+				slog.Int64("feed_id", feed.ID),
+				slog.Any("error", err),
+			)
+		}
+		return
+	}
+
+	eventID, err := webhook.EnqueueNewEntries(store, feed, entries, webhookURL, userIntegrations.WebhookSecret)
+	if err != nil {
+		slog.Warn("Unable to persist new entries Webhook event; falling back to direct delivery",
+			slog.Int64("user_id", userIntegrations.UserID),
+			slog.Int("nb_entries", len(entries)),
+			slog.Int64("feed_id", feed.ID),
+			slog.Any("error", err),
+		)
+
+		webhookClient := webhook.NewClient(webhookURL, userIntegrations.WebhookSecret)
+		if sendErr := webhookClient.SendNewEntriesWebhookEvent(feed, entries); sendErr != nil {
+			slog.Warn("Unable to send new entries to Webhook",
+				slog.Int64("user_id", userIntegrations.UserID),
+				slog.Int("nb_entries", len(entries)),
+				slog.Int64("feed_id", feed.ID),
+				slog.Any("error", sendErr),
+			)
+		}
+		return
+	}
+
+	slog.Debug("Queued new entries Webhook event for durable delivery",
+		slog.Int64("user_id", userIntegrations.UserID),
+		slog.Int("nb_entries", len(entries)),
+		slog.Int64("feed_id", feed.ID),
+		slog.String("event_id", eventID),
+	)
 }

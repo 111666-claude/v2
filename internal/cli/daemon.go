@@ -14,6 +14,7 @@ import (
 
 	"miniflux.app/v2/internal/config"
 	"miniflux.app/v2/internal/http/server"
+	"miniflux.app/v2/internal/integration/webhook"
 	"miniflux.app/v2/internal/metric"
 	"miniflux.app/v2/internal/storage"
 	"miniflux.app/v2/internal/systemd"
@@ -31,6 +32,11 @@ func startDaemon(store *storage.Storage) {
 	signal.Notify(reload, syscall.SIGHUP)
 
 	pool := worker.NewPool(store, config.Opts.WorkerPoolSize())
+
+	// Durable new-article webhook delivery: resumes pending records left by
+	// a previous process and retries transient failures with backoff.
+	webhookDispatcher := webhook.NewDispatcher(store, webhook.DefaultOptions())
+	webhookDispatcher.Start()
 
 	if config.Opts.HasSchedulerService() && !config.Opts.HasMaintenanceMode() {
 		runScheduler(store, pool)
@@ -103,6 +109,10 @@ func startDaemon(store *storage.Storage) {
 			slog.Debug("Shutting down worker pool...")
 			pool.Shutdown()
 			slog.Debug("Worker pool shut down.")
+
+			slog.Debug("Shutting down webhook delivery dispatcher...")
+			webhookDispatcher.Shutdown()
+			slog.Debug("Webhook delivery dispatcher shut down.")
 
 			slog.Debug("Process gracefully stopped")
 			return

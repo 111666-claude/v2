@@ -84,6 +84,8 @@ type requestBuilder struct {
 	body           io.Reader
 	headers        http.Header
 	secretEndpoint bool
+	timeout        time.Duration
+	ctx            context.Context
 }
 
 // NewRequestBuilder creates a new request builder for the given endpoint.
@@ -111,6 +113,19 @@ func (r *requestBuilder) WithHeader(key, value string) *requestBuilder {
 // returned errors, for endpoints that embed a secret such as a webhook token.
 func (r *requestBuilder) WithSecretEndpoint() *requestBuilder {
 	r.secretEndpoint = true
+	return r
+}
+
+// WithTimeout overrides the default request timeout. A zero value keeps the
+// default timeout.
+func (r *requestBuilder) WithTimeout(timeout time.Duration) *requestBuilder {
+	r.timeout = timeout
+	return r
+}
+
+// WithContext attaches a context to the request.
+func (r *requestBuilder) WithContext(ctx context.Context) *requestBuilder {
+	r.ctx = ctx
 	return r
 }
 
@@ -153,6 +168,10 @@ func (r *requestBuilder) Do() (*http.Response, error) {
 		return nil, fmt.Errorf("unable to create request: %w", r.redactURL(err))
 	}
 
+	if r.ctx != nil {
+		req = req.WithContext(r.ctx)
+	}
+
 	for key, values := range r.headers {
 		for _, value := range values {
 			req.Header.Add(key, value)
@@ -161,8 +180,13 @@ func (r *requestBuilder) Do() (*http.Response, error) {
 
 	req.Header.Set("User-Agent", "Miniflux/"+version.Version)
 
+	timeout := r.timeout
+	if timeout <= 0 {
+		timeout = defaultRequestTimeout
+	}
+
 	clientOptions := Options{
-		Timeout:              defaultRequestTimeout,
+		Timeout:              timeout,
 		BlockPrivateNetworks: !config.Opts.IntegrationAllowPrivateNetworks(),
 	}
 

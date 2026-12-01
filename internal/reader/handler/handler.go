@@ -345,7 +345,9 @@ func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool
 				slog.Any("error", intErr),
 			)
 		} else if userIntegrations != nil && len(newEntries) > 0 {
-			go integration.PushEntries(originalFeed, newEntries, userIntegrations)
+			// The store is passed so the webhook branch can persist durable
+			// delivery records; the other integrations keep their direct push.
+			go integration.PushEntriesWithStore(store, originalFeed, newEntries, userIntegrations)
 		}
 
 		originalFeed.EtagHeader = responseHandler.ETag()

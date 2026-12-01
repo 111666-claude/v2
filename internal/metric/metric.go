@@ -19,6 +19,13 @@ const (
 	StatusError   = "error"
 )
 
+// Webhook delivery outcome label values.
+const (
+	WebhookDeliveryResultSuccess = "success"
+	WebhookDeliveryResultRetry   = "retry"
+	WebhookDeliveryResultFailed  = "failed"
+)
+
 // Prometheus Metrics.
 var (
 	BackgroundFeedRefreshDuration = prometheus.NewHistogramVec(
@@ -140,6 +147,24 @@ var (
 			Help:      "The total number of connections closed due to SetConnMaxLifetime",
 		},
 	)
+
+	WebhookDeliveryAttempts = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace: "miniflux",
+			Name:      "webhook_delivery_attempts_total",
+			Help:      "Total number of webhook delivery attempts, labeled by the attempt outcome",
+		},
+		[]string{"result"},
+	)
+
+	WebhookDeliveriesGauge = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: "miniflux",
+			Name:      "webhook_deliveries",
+			Help:      "Number of persisted webhook delivery records by status",
+		},
+		[]string{"status"},
+	)
 )
 
 // collector represents a metric collector.
@@ -164,6 +189,8 @@ func NewCollector(store *storage.Storage, refreshInterval time.Duration) *collec
 	prometheus.MustRegister(dbConnectionsMaxIdleClosedGauge)
 	prometheus.MustRegister(dbConnectionsMaxIdleTimeClosedGauge)
 	prometheus.MustRegister(dbConnectionsMaxLifetimeClosedGauge)
+	prometheus.MustRegister(WebhookDeliveryAttempts)
+	prometheus.MustRegister(WebhookDeliveriesGauge)
 
 	return &collector{store, refreshInterval}
 }
@@ -207,6 +234,14 @@ func (c *collector) GatherStorageMetrics(ctx context.Context) {
 		} else {
 			for status, count := range entriesCount {
 				entriesGauge.WithLabelValues(status).Set(float64(count))
+			}
+		}
+
+		if webhookDeliveryCounts, err := c.store.CountWebhookDeliveriesByStatus(); err != nil {
+			slog.Warn("Unable to collect webhook delivery metric", slog.Any("error", err))
+		} else {
+			for status, count := range webhookDeliveryCounts {
+				WebhookDeliveriesGauge.WithLabelValues(status).Set(float64(count))
 			}
 		}
 

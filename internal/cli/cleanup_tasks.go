@@ -13,6 +13,11 @@ import (
 	"miniflux.app/v2/internal/storage"
 )
 
+// webhookDeliveryRetention is how long terminal webhook delivery records
+// (succeeded or failed) are kept for observability before being deleted.
+// Pending records are never removed by this cleanup.
+const webhookDeliveryRetention = 30 * 24 * time.Hour
+
 func runCleanupTasks(store *storage.Storage) {
 	if nbWebSessions, err := store.CleanOldWebSessions(config.Opts.CleanupRemoveSessionsInterval()); err != nil {
 		slog.Error("Unable to clean old web sessions", slog.Any("error", err))
@@ -53,6 +58,14 @@ func runCleanupTasks(store *storage.Storage) {
 	} else {
 		slog.Info("Orphan icons cleanup completed",
 			slog.Int64("orphan_icons_removed", nbIcons),
+		)
+	}
+
+	if nbWebhookDeliveries, err := store.DeleteOldWebhookDeliveries(time.Now().Add(-webhookDeliveryRetention)); err != nil {
+		slog.Error("Unable to clean old webhook deliveries", slog.Any("error", err))
+	} else {
+		slog.Info("Old webhook deliveries cleanup completed",
+			slog.Int64("webhook_deliveries_removed", nbWebhookDeliveries),
 		)
 	}
 }
