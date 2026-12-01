@@ -185,18 +185,9 @@ func (h *handler) setEntryStatusAndStarredHandler(w http.ResponseWriter, r *http
 		return
 	}
 
-	if entriesStatusUpdateRequest.Status != "" {
-		if err := h.store.SetEntriesStatus(request.UserID(r), entriesStatusUpdateRequest.EntryIDs, entriesStatusUpdateRequest.Status); err != nil {
-			response.JSONServerError(w, r, err)
-			return
-		}
-	}
-
-	if entriesStatusUpdateRequest.Starred != nil {
-		if err := h.store.SetEntriesStarredState(request.UserID(r), entriesStatusUpdateRequest.EntryIDs, *entriesStatusUpdateRequest.Starred); err != nil {
-			response.JSONServerError(w, r, err)
-			return
-		}
+	if err := h.store.SetEntriesStatusAndStarredState(request.UserID(r), entriesStatusUpdateRequest.EntryIDs, entriesStatusUpdateRequest.Status, entriesStatusUpdateRequest.Starred); err != nil {
+		response.JSONServerError(w, r, err)
+		return
 	}
 
 	response.NoContent(w, r)

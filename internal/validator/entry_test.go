@@ -100,6 +100,15 @@ func TestValidateEntriesStatusAndStarredUpdateRequest(t *testing.T) {
 	if err == nil {
 		t.Error(`An invalid status should be rejected even when starred is specified`)
 	}
+
+	err = ValidateEntriesStatusAndStarredUpdateRequest(&model.EntriesStatusUpdateRequest{
+		Status:   model.EntryStatusRead,
+		Starred:  &starred,
+		EntryIDs: []int64{int64(123), int64(0)},
+	})
+	if err == nil {
+		t.Error(`A zero entry ID should be rejected`)
+	}
 }
 
 func TestValidateEntryStatus(t *testing.T) {

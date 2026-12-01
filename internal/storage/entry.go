@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"miniflux.app/v2/internal/crypto"
@@ -464,6 +465,76 @@ func (s *Storage) SetEntriesStarredState(userID int64, entryIDs []int64, starred
 	}
 
 	return nil
+}
+
+// SetEntriesStatusAndStarredState atomically updates the read status and/or the
+// starred state of the given entries in a single transaction. When both fields
+// are provided, a failure while persisting either one rolls the other back, so
+// no entry can be left with only one of the two changes applied.
+//
+// Empty and duplicate IDs are normalized before the update: zero values are
+// dropped and the remaining IDs are deduplicated. Every statement is scoped to
+// userID, so IDs belonging to another user are never touched. When only one of
+// the fields is set, the behavior matches SetEntriesStatus or
+// SetEntriesStarredState for the same inputs.
+func (s *Storage) SetEntriesStatusAndStarredState(userID int64, entryIDs []int64, status string, starred *bool) error {
+	entryIDs = normalizeEntryIDs(entryIDs)
+	if len(entryIDs) == 0 {
+		return nil
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf(`store: unable to start transaction: %v`, err)
+	}
+	defer tx.Rollback()
+
+	if status != "" {
+		query := `
+			UPDATE
+				entries
+			SET
+				status=$1,
+				changed_at=now()
+			WHERE
+				user_id=$2 AND
+				id=ANY($3)
+		`
+		if _, err := tx.Exec(query, status, userID, pq.Array(entryIDs)); err != nil {
+			return fmt.Errorf(`store: unable to update entries statuses %v: %v`, entryIDs, err)
+		}
+	}
+
+	if starred != nil {
+		query := `UPDATE entries SET starred=$1, changed_at=now() WHERE user_id=$2 AND id=ANY($3)`
+		if _, err := tx.Exec(query, *starred, userID, pq.Array(entryIDs)); err != nil {
+			return fmt.Errorf(`store: unable to update the starred state %v: %v`, entryIDs, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf(`store: unable to commit transaction: %v`, err)
+	}
+
+	return nil
+}
+
+// normalizeEntryIDs drops zero values and removes duplicate IDs while keeping
+// the first occurrence in its original position.
+func normalizeEntryIDs(entryIDs []int64) []int64 {
+	seen := make(map[int64]struct{}, len(entryIDs))
+	normalized := make([]int64, 0, len(entryIDs))
+	for _, entryID := range entryIDs {
+		if entryID == 0 {
+			continue
+		}
+		if _, ok := seen[entryID]; ok {
+			continue
+		}
+		seen[entryID] = struct{}{}
+		normalized = append(normalized, entryID)
+	}
+	return slices.Clip(normalized)
 }
 
 // ToggleStarred toggles entry starred value.

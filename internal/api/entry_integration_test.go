@@ -352,6 +352,159 @@ func TestUpdateEntriesStarredEndpoint(t *testing.T) {
 	}
 }
 
+// putEntries sends a raw PUT /v1/entries request authenticated as the given
+// user, so tests can exercise payloads (combined fields, zero IDs, duplicates)
+// that the dedicated client helpers do not build.
+func putEntries(t *testing.T, user *miniflux.User, payload string) int {
+	t.Helper()
+
+	request, err := http.NewRequest(http.MethodPut, servertest.Require(t).URL+"/v1/entries", strings.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.SetBasicAuth(user.Username, regularUserPassword)
+	request.Header.Set("Content-Type", "application/json")
+
+	status, _ := servertest.Send(t, request)
+	return status
+}
+
+func TestUpdateEntryStatusAndStarredTogetherEndpoint(t *testing.T) {
+	t.Parallel()
+
+	fixture := servertest.NewFeedFixture(t)
+
+	regularUserClient, regularUser := newRegularUser(t)
+
+	feedID := fixture.Subscribe(t, regularUserClient)
+	result := listFeedEntries(t, regularUserClient, feedID, nil)
+	entryID := result.Entries[0].ID
+
+	// One request changes both the read status and the starred state.
+	if status := putEntries(t, regularUser, fmt.Sprintf(
+		`{"entry_ids":[%d],"status":%q,"starred":true}`, entryID, miniflux.EntryStatusRead,
+	)); status != http.StatusNoContent {
+		t.Fatalf(`Expected status 204 for the combined update, got %d`, status)
+	}
+
+	entry, err := regularUserClient.Entry(entryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if entry.Status != miniflux.EntryStatusRead {
+		t.Errorf(`Expected status %q, got %q`, miniflux.EntryStatusRead, entry.Status)
+	}
+	if !entry.Starred {
+		t.Errorf(`Expected the entry to be starred`)
+	}
+
+	// Single-field requests keep their legacy behavior: status only leaves starred untouched.
+	if err := regularUserClient.UpdateEntriesStarred([]int64{entryID}, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := regularUserClient.UpdateEntries([]int64{entryID}, miniflux.EntryStatusUnread); err != nil {
+		t.Fatal(err)
+	}
+
+	entry, err = regularUserClient.Entry(entryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Status != miniflux.EntryStatusUnread || entry.Starred {
+		t.Errorf(`Legacy single-field behavior changed: status=%q starred=%v`, entry.Status, entry.Starred)
+	}
+}
+
+func TestUpdateEntriesRejectsZeroIDs(t *testing.T) {
+	t.Parallel()
+
+	fixture := servertest.NewFeedFixture(t)
+	regularUserClient, regularUser := newRegularUser(t)
+	fixture.Subscribe(t, regularUserClient)
+
+	// An explicit zero ID is a validation error before any database write.
+	if status := putEntries(t, regularUser, `{"entry_ids":[0],"status":"read"}`); status != http.StatusBadRequest {
+		t.Fatalf(`Expected status 400 for a zero entry ID, got %d`, status)
+	}
+
+	// A zero mixed among real IDs is rejected as well.
+	if status := putEntries(t, regularUser, `{"entry_ids":[1,0],"status":"read"}`); status != http.StatusBadRequest {
+		t.Fatalf(`Expected status 400 when a zero ID is mixed in, got %d`, status)
+	}
+
+	// Neither status nor starred is still rejected.
+	if status := putEntries(t, regularUser, `{"entry_ids":[1]}`); status != http.StatusBadRequest {
+		t.Fatalf(`Expected status 400 without status or starred, got %d`, status)
+	}
+}
+
+func TestUpdateEntriesDeduplicatesIDs(t *testing.T) {
+	t.Parallel()
+
+	fixture := servertest.NewFeedFixture(t)
+	regularUserClient, regularUser := newRegularUser(t)
+	feedID := fixture.Subscribe(t, regularUserClient)
+	result := listFeedEntries(t, regularUserClient, feedID, nil)
+	entryID := result.Entries[0].ID
+
+	// Repeating the same ID in one batch must still apply both changes exactly once.
+	if status := putEntries(t, regularUser, fmt.Sprintf(
+		`{"entry_ids":[%[1]d,%[1]d],"status":%q,"starred":true}`, entryID, miniflux.EntryStatusRead,
+	)); status != http.StatusNoContent {
+		t.Fatalf(`Expected status 204 for a duplicated ID, got %d`, status)
+	}
+
+	entry, err := regularUserClient.Entry(entryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Status != miniflux.EntryStatusRead || !entry.Starred {
+		t.Errorf(`Duplicated ID should apply both changes once, got status=%q starred=%v`, entry.Status, entry.Starred)
+	}
+}
+
+func TestUpdateEntriesIgnoresOtherUsersEntries(t *testing.T) {
+	t.Parallel()
+
+	fixture := servertest.NewFeedFixture(t)
+
+	firstClient, firstUser := newRegularUser(t)
+	secondClient, _ := newRegularUser(t)
+
+	firstFeedID := fixture.Subscribe(t, firstClient)
+	secondFeedID := fixture.Subscribe(t, secondClient)
+
+	firstEntries := listFeedEntries(t, firstClient, firstFeedID, nil)
+	secondEntries := listFeedEntries(t, secondClient, secondFeedID, nil)
+	ownID := firstEntries.Entries[0].ID
+	foreignID := secondEntries.Entries[0].ID
+
+	// The first user references an entry owned by the second user in the same batch.
+	if status := putEntries(t, firstUser, fmt.Sprintf(
+		`{"entry_ids":[%d,%d],"status":%q,"starred":true}`, ownID, foreignID, miniflux.EntryStatusRead,
+	)); status != http.StatusNoContent {
+		t.Fatalf(`Expected status 204 despite the foreign ID, got %d`, status)
+	}
+
+	ownEntry, err := firstClient.Entry(ownID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ownEntry.Status != miniflux.EntryStatusRead || !ownEntry.Starred {
+		t.Errorf(`Own entry should be updated, got status=%q starred=%v`, ownEntry.Status, ownEntry.Starred)
+	}
+
+	// The other user's entry must be completely untouched.
+	foreignEntry, err := secondClient.Entry(foreignID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if foreignEntry.Status != miniflux.EntryStatusUnread || foreignEntry.Starred {
+		t.Errorf(`Foreign entry must stay untouched, got status=%q starred=%v`, foreignEntry.Status, foreignEntry.Starred)
+	}
+}
+
 func TestGetEntryIDsEndpoint(t *testing.T) {
 	t.Parallel()
 

@@ -27,6 +27,12 @@ func ValidateEntriesStatusAndStarredUpdateRequest(request *model.EntriesStatusUp
 		return errors.New(`the list of entries cannot be empty`)
 	}
 
+	for _, entryID := range request.EntryIDs {
+		if entryID == 0 {
+			return errors.New(`the entry ID cannot be zero`)
+		}
+	}
+
 	if request.Status == "" && request.Starred == nil {
 		return errors.New(`either the status or the starred field must be specified`)
 	}
