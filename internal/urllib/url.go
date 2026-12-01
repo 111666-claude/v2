@@ -189,6 +189,47 @@ func Domain(websiteURL string) string {
 	return parsedURL.Host
 }
 
+// NormalizedHostname returns a canonical host key for grouping equivalent URLs.
+// The host is lower-cased and the default ports of the http and https schemes
+// are dropped, so e.g. "https://Example.org:443/" and "http://example.org/" are
+// grouped with their scheme-less variants. Non-default ports are kept because
+// they identify a distinct endpoint, and a single trailing dot on a DNS name is
+// removed as it is notationally insignificant.
+func NormalizedHostname(websiteURL string) string {
+	parsedURL, err := url.Parse(websiteURL)
+	if err != nil {
+		return strings.ToLower(websiteURL)
+	}
+
+	hostname := parsedURL.Hostname()
+	if hostname == "" {
+		return strings.ToLower(websiteURL)
+	}
+
+	port := parsedURL.Port()
+	switch port {
+	case "80":
+		if strings.EqualFold(parsedURL.Scheme, "http") {
+			port = ""
+		}
+	case "443":
+		if strings.EqualFold(parsedURL.Scheme, "https") {
+			port = ""
+		}
+	}
+
+	hostname = strings.ToLower(strings.TrimSuffix(hostname, "."))
+	if port != "" {
+		return net.JoinHostPort(hostname, port)
+	}
+	// A bare IPv6 literal keeps its URL brackets so the grouping key stays
+	// unambiguous and matches the host spelling used with an explicit port.
+	if strings.Contains(hostname, ":") {
+		return "[" + hostname + "]"
+	}
+	return hostname
+}
+
 // DomainWithoutWWW returns the host component without a leading "www." prefix when present.
 func DomainWithoutWWW(websiteURL string) string {
 	return strings.TrimPrefix(Domain(websiteURL), "www.")

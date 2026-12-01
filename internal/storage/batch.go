@@ -71,7 +71,13 @@ func (b *batchBuilder) WithLimitPerHost(limit int) *batchBuilder {
 }
 
 // FetchJobs retrieves a batch of jobs based on the conditions set in the builder.
-// When limitPerHost is set, it limits the number of jobs per feed hostname to prevent overwhelming a single host.
+// When limitPerHost is set, it limits the number of jobs per feed hostname to prevent
+// overwhelming a single host. The feeds are still scanned in next_check_at order so
+// that the most overdue feeds of every host remain eligible: a host with a large
+// backlog only fills its per-host share of the batch, and scanning continues past its
+// surplus feeds until the batch is full or no matching feed is left. Applying a SQL
+// LIMIT before the per-host filtering would stop the scan early and starve the other
+// hosts, so the limit is enforced in Go in that case.
 func (b *batchBuilder) FetchJobs() (model.JobList, error) {
 	query := `SELECT id, user_id, feed_url FROM feeds`
 
@@ -79,9 +85,12 @@ func (b *batchBuilder) FetchJobs() (model.JobList, error) {
 		query += " WHERE " + strings.Join(b.conditions, " AND ")
 	}
 
-	query += " ORDER BY next_check_at ASC"
+	query += " ORDER BY next_check_at ASC, id ASC"
 
-	if b.batchSize > 0 {
+	// When the per-host limit is enforced in Go, a SQL LIMIT must not be applied:
+	// it could be consumed entirely by the backlog of a single host, leaving the
+	// batch underfilled and the other hosts starved.
+	if b.batchSize > 0 && b.limitPerHost == 0 {
 		query += " LIMIT " + strconv.Itoa(b.batchSize)
 	}
 
@@ -97,6 +106,10 @@ func (b *batchBuilder) FetchJobs() (model.JobList, error) {
 	nbSkippedFeeds := 0
 
 	for rows.Next() {
+		if b.batchSize > 0 && len(jobs) >= b.batchSize {
+			break
+		}
+
 		var job model.Job
 		if err := rows.Scan(&job.FeedID, &job.UserID, &job.FeedURL); err != nil {
 			return nil, fmt.Errorf(`store: unable to fetch job record: %v`, err)
@@ -105,7 +118,7 @@ func (b *batchBuilder) FetchJobs() (model.JobList, error) {
 		nbRows++
 
 		if b.limitPerHost > 0 {
-			feedHostname := urllib.Domain(job.FeedURL)
+			feedHostname := urllib.NormalizedHostname(job.FeedURL)
 			if hosts[feedHostname] >= b.limitPerHost {
 				slog.Debug("Feed host limit reached for this batch",
 					slog.String("feed_url", urllib.RedactedURL(job.FeedURL)),

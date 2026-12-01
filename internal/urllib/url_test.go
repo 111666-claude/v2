@@ -236,6 +236,79 @@ func TestDomainWithoutWWW(t *testing.T) {
 	}
 }
 
+func TestNormalizedHostname(t *testing.T) {
+	scenarios := map[string]string{
+		// Case-insensitive host names.
+		"https://Example.ORG/feed.xml": "example.org",
+		"HTTPS://example.org/":         "example.org",
+		"http://WWW.Example.Org/path":  "www.example.org",
+		// Default ports are equivalent to no port.
+		"http://example.org:80/":        "example.org",
+		"https://example.org:443/":      "example.org",
+		"https://example.org/":          "example.org",
+		"http://user:pass@example.org/": "example.org",
+		// Non-default ports identify distinct endpoints.
+		"http://example.org:8080/":      "example.org:8080",
+		"https://example.org:8443/feed": "example.org:8443",
+		// A scheme-default port is only default for that scheme.
+		"https://example.org:80/": "example.org:80",
+		"http://example.org:443/": "example.org:443",
+		// IPv4 and IPv6 literals, with and without explicit ports.
+		"http://127.0.0.1:80/feed":       "127.0.0.1",
+		"http://[2001:db8::1]:8080/feed": "[2001:db8::1]:8080",
+		"https://[2001:DB8::1]:443/":     "[2001:db8::1]",
+		"http://[::1]/":                  "[::1]",
+		// A single trailing dot is notationally insignificant in DNS names.
+		"https://example.org./":      "example.org",
+		"https://Example.Org.:8443/": "example.org:8443",
+		// Unparsable URLs fall back to the lower-cased input.
+		"https://example|org/": "https://example|org/",
+		"":                     "",
+	}
+
+	for input, expected := range scenarios {
+		actual := NormalizedHostname(input)
+		if actual != expected {
+			t.Errorf(`Unexpected result for %q, got %q instead of %q`, input, actual, expected)
+		}
+	}
+}
+
+func TestNormalizedHostnameGroupsEquivalentURLs(t *testing.T) {
+	// URLs pointing at the same host with different casing, default ports or
+	// trailing dots must all map to the same grouping key.
+	equivalent := []string{
+		"https://example.org/feed.xml",
+		"https://EXAMPLE.ORG/feed.xml",
+		"https://example.org:443/feed.xml",
+		"https://Example.Org./feed.xml",
+		"http://example.org:80/feed.xml",
+	}
+
+	keys := make(map[string]bool)
+	for _, input := range equivalent {
+		keys[NormalizedHostname(input)] = true
+	}
+	if len(keys) != 1 {
+		t.Errorf(`Expected equivalent URLs to share one hostname key, got %v`, keys)
+	}
+
+	// Distinct hosts, including non-default ports, must not be grouped together.
+	distinct := []string{
+		"https://example.org/feed.xml",
+		"https://other.example.org/feed.xml",
+		"https://example.org:8080/feed.xml",
+		"http://example.net/feed.xml",
+	}
+	keys = make(map[string]bool)
+	for _, input := range distinct {
+		keys[NormalizedHostname(input)] = true
+	}
+	if len(keys) != len(distinct) {
+		t.Errorf(`Expected %d distinct hostname keys, got %v`, len(distinct), keys)
+	}
+}
+
 func TestJoinBaseURLAndPath(t *testing.T) {
 	type args struct {
 		baseURL string
