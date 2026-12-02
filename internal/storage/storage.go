@@ -7,16 +7,33 @@ import (
 	"context"
 	"database/sql"
 	"time"
+
+	"miniflux.app/v2/internal/clock"
 )
 
 // Storage handles all operations related to the database.
 type Storage struct {
-	db *sql.DB
+	db    *sql.DB
+	clock clock.Clock
 }
 
 // NewStorage returns a new Storage.
 func NewStorage(db *sql.DB) *Storage {
-	return &Storage{db}
+	return &Storage{db: db, clock: clock.System{}}
+}
+
+// SetClock replaces the clock used for time-dependent queries.
+// It is meant for tests that need a deterministic current time.
+func (s *Storage) SetClock(c clock.Clock) {
+	s.clock = c
+}
+
+// Now returns the current time according to the storage clock.
+func (s *Storage) Now() time.Time {
+	if s.clock == nil {
+		return time.Now()
+	}
+	return s.clock.Now()
 }
 
 // DatabaseVersion returns the version of the database which is in use.

@@ -6,6 +6,7 @@ package api // import "miniflux.app/v2/internal/api"
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,7 +14,9 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"miniflux.app/v2/internal/config"
 	"miniflux.app/v2/internal/version"
@@ -343,5 +346,53 @@ func TestBasicAuthIsRejectedWhenLocalAuthDisabled(t *testing.T) {
 
 	if got := w.Code; got != http.StatusUnauthorized {
 		t.Fatalf(`Unexpected status code, got %d instead of %d`, got, http.StatusUnauthorized)
+	}
+}
+
+func TestParseShareRequest(t *testing.T) {
+	expiresAt := time.Date(2027, time.January, 2, 3, 4, 5, 0, time.UTC)
+	body, err := json.Marshal(entryShareRequest{ExpiresAt: &expiresAt})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name      string
+		body      string
+		hasBody   bool
+		wantNil   bool
+		wantError bool
+	}{
+		{name: "empty body", body: "", hasBody: false, wantNil: true},
+		{name: "empty JSON object", body: "{}", hasBody: true, wantNil: true},
+		{name: "null expiration", body: `{"expires_at": null}`, hasBody: true, wantNil: true},
+		{name: "explicit expiration", body: string(body), hasBody: true, wantNil: false},
+		{name: "invalid JSON", body: `{"expires_at":`, hasBody: true, wantError: true},
+		{name: "invalid date", body: `{"expires_at": "tomorrow"}`, hasBody: true, wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var reader io.Reader
+			if test.hasBody {
+				reader = strings.NewReader(test.body)
+			}
+			r := httptest.NewRequest(http.MethodPost, "/v1/entries/1/share", reader)
+
+			request, err := parseShareRequest(r)
+			if test.wantError {
+				if err == nil {
+					t.Fatal("Expected an error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+			if test.wantNil && request.ExpiresAt != nil {
+				t.Fatalf("Expected no expiration, got %v", request.ExpiresAt)
+			}
+			if !test.wantNil && (request.ExpiresAt == nil || !request.ExpiresAt.Equal(expiresAt)) {
+				t.Fatalf("Expected expiration %v, got %v", expiresAt, request.ExpiresAt)
+			}
+		})
 	}
 }

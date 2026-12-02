@@ -4,6 +4,8 @@
 package api // import "miniflux.app/v2/internal/api"
 
 import (
+	"time"
+
 	"miniflux.app/v2/internal/model"
 )
 
@@ -51,6 +53,14 @@ type entryImportRequest struct {
 
 type entryShareResponse struct {
 	ShareCode string `json:"share_code"`
+	// ShareExpiresAt is nil when the share link never expires.
+	ShareExpiresAt *time.Time `json:"share_expires_at"`
+}
+
+type entryShareRequest struct {
+	// ExpiresAt is optional. Omitted or null keeps the current expiration,
+	// if any, when the entry is already shared.
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 type feedCreationResponse struct {

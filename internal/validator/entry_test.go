@@ -5,6 +5,7 @@ package validator // import "miniflux.app/v2/internal/validator"
 
 import (
 	"testing"
+	"time"
 
 	"miniflux.app/v2/internal/model"
 )
@@ -149,5 +150,33 @@ func TestValidateEntryModification(t *testing.T) {
 	content := "Content"
 	if err := ValidateEntryModification(&model.EntryUpdateRequest{Title: &title, Content: &content}); err != nil {
 		t.Errorf(`A valid title and content should not generate any error: %v`, err)
+	}
+}
+
+func TestValidateShareExpiration(t *testing.T) {
+	now := time.Date(2026, time.December, 2, 12, 0, 0, 0, time.UTC)
+
+	for _, test := range []struct {
+		name      string
+		expiresAt time.Time
+		valid     bool
+	}{
+		{"one second in the future", now.Add(time.Second), true},
+		{"one year in the future", now.AddDate(1, 0, 0), true},
+		{"zero time", time.Time{}, false},
+		{"just before now", now.Add(-time.Nanosecond), false},
+		{"exactly now", now, false},
+		{"in the past", now.Add(-24 * time.Hour), false},
+		{"past the PostgreSQL timestamp range", time.Date(294277, time.January, 1, 0, 0, 0, 0, time.UTC), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := ValidateShareExpiration(test.expiresAt, now)
+			if test.valid && err != nil {
+				t.Fatalf("Expected the expiration to be valid, got %v", err)
+			}
+			if !test.valid && err == nil {
+				t.Fatal("Expected the expiration to be rejected")
+			}
+		})
 	}
 }

@@ -25,26 +25,40 @@ const MaxEntryIDsLimit = 10000
 
 // Entry represents a feed item in the system.
 type Entry struct {
-	ID          int64         `json:"id"`
-	UserID      int64         `json:"user_id"`
-	FeedID      int64         `json:"feed_id"`
-	Status      string        `json:"status"`
-	Hash        string        `json:"hash"`
-	Title       string        `json:"title"`
-	URL         string        `json:"url"`
-	CommentsURL string        `json:"comments_url"`
-	Language    string        `json:"language"`
-	Date        time.Time     `json:"published_at"`
-	CreatedAt   time.Time     `json:"created_at"`
-	ChangedAt   time.Time     `json:"changed_at"`
-	Content     string        `json:"content"`
-	Author      string        `json:"author"`
-	ShareCode   string        `json:"share_code"`
-	Starred     bool          `json:"starred"`
-	ReadingTime int           `json:"reading_time"`
-	Enclosures  EnclosureList `json:"enclosures"`
-	Feed        *Feed         `json:"feed,omitempty"`
-	Tags        []string      `json:"tags"`
+	ID          int64     `json:"id"`
+	UserID      int64     `json:"user_id"`
+	FeedID      int64     `json:"feed_id"`
+	Status      string    `json:"status"`
+	Hash        string    `json:"hash"`
+	Title       string    `json:"title"`
+	URL         string    `json:"url"`
+	CommentsURL string    `json:"comments_url"`
+	Language    string    `json:"language"`
+	Date        time.Time `json:"published_at"`
+	CreatedAt   time.Time `json:"created_at"`
+	ChangedAt   time.Time `json:"changed_at"`
+	Content     string    `json:"content"`
+	Author      string    `json:"author"`
+	ShareCode   string    `json:"share_code"`
+	// ShareExpiresAt is nil when the share link never expires.
+	ShareExpiresAt *time.Time    `json:"share_expires_at"`
+	Starred        bool          `json:"starred"`
+	ReadingTime    int           `json:"reading_time"`
+	Enclosures     EnclosureList `json:"enclosures"`
+	Feed           *Feed         `json:"feed,omitempty"`
+	Tags           []string      `json:"tags"`
+}
+
+// IsShareExpired reports whether the entry has a share link whose expiration
+// has been reached at the given time. Links without expiration never expire.
+func (e *Entry) IsShareExpired(now time.Time) bool {
+	return e.ShareExpiresAt != nil && !e.ShareExpiresAt.After(now)
+}
+
+// IsShared reports whether the entry still has a reachable share link at the
+// given time.
+func (e *Entry) IsShared(now time.Time) bool {
+	return e.ShareCode != "" && !e.IsShareExpired(now)
 }
 
 func NewEntry() *Entry {

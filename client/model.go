@@ -260,26 +260,28 @@ type Feeds []*Feed
 
 // Entry represents a subscription item in the system.
 type Entry struct {
-	ID          int64      `json:"id"`
-	Date        time.Time  `json:"published_at"`
-	ChangedAt   time.Time  `json:"changed_at"`
-	CreatedAt   time.Time  `json:"created_at"`
-	Feed        *Feed      `json:"feed,omitempty"`
-	Hash        string     `json:"hash"`
-	URL         string     `json:"url"`
-	CommentsURL string     `json:"comments_url"`
-	Title       string     `json:"title"`
-	Status      string     `json:"status"`
-	Content     string     `json:"content"`
-	Language    string     `json:"language"`
-	Author      string     `json:"author"`
-	ShareCode   string     `json:"share_code"`
-	Enclosures  Enclosures `json:"enclosures,omitempty"`
-	Tags        []string   `json:"tags"`
-	ReadingTime int        `json:"reading_time"`
-	UserID      int64      `json:"user_id"`
-	FeedID      int64      `json:"feed_id"`
-	Starred     bool       `json:"starred"`
+	ID          int64     `json:"id"`
+	Date        time.Time `json:"published_at"`
+	ChangedAt   time.Time `json:"changed_at"`
+	CreatedAt   time.Time `json:"created_at"`
+	Feed        *Feed     `json:"feed,omitempty"`
+	Hash        string    `json:"hash"`
+	URL         string    `json:"url"`
+	CommentsURL string    `json:"comments_url"`
+	Title       string    `json:"title"`
+	Status      string    `json:"status"`
+	Content     string    `json:"content"`
+	Language    string    `json:"language"`
+	Author      string    `json:"author"`
+	ShareCode   string    `json:"share_code"`
+	// ShareExpiresAt is nil when the share link never expires.
+	ShareExpiresAt *time.Time `json:"share_expires_at"`
+	Enclosures     Enclosures `json:"enclosures,omitempty"`
+	Tags           []string   `json:"tags"`
+	ReadingTime    int        `json:"reading_time"`
+	UserID         int64      `json:"user_id"`
+	FeedID         int64      `json:"feed_id"`
+	Starred        bool       `json:"starred"`
 }
 
 // EntryModificationRequest represents a request to modify an entry.
@@ -294,6 +296,15 @@ type Entries []*Entry
 // ShareCodeResponse represents the response of the share entry endpoint.
 type ShareCodeResponse struct {
 	ShareCode string `json:"share_code"`
+	// ShareExpiresAt is nil when the share link never expires.
+	ShareExpiresAt *time.Time `json:"share_expires_at"`
+}
+
+// ShareCreationRequest represents the request body of the share entry endpoint.
+type ShareCreationRequest struct {
+	// ExpiresAt is optional. When set, the share link stops working at that
+	// time. An omitted value keeps the current expiration of an existing share.
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 // Enclosure represents an attachment.

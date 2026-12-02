@@ -6,6 +6,7 @@ package api // import "miniflux.app/v2/internal/api"
 import (
 	json_parser "encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -260,7 +261,20 @@ func (h *handler) createSharedEntryHandler(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	shareCode, created, err := h.store.EntryShareCode(request.UserID(r), entryID)
+	shareRequest, err := parseShareRequest(r)
+	if err != nil {
+		response.JSONBadRequest(w, r, err)
+		return
+	}
+
+	if shareRequest.ExpiresAt != nil {
+		if err := validator.ValidateShareExpiration(*shareRequest.ExpiresAt, h.store.Now()); err != nil {
+			response.JSONBadRequest(w, r, err)
+			return
+		}
+	}
+
+	shareCode, expiresAt, created, err := h.store.EntryShareCodeWithExpiration(request.UserID(r), entryID, shareRequest.ExpiresAt)
 	if errors.Is(err, storage.ErrEntryNotFound) {
 		response.JSONNotFound(w, r)
 		return
@@ -269,11 +283,32 @@ func (h *handler) createSharedEntryHandler(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	shareResponse := &entryShareResponse{ShareCode: shareCode, ShareExpiresAt: expiresAt}
 	if created {
-		response.JSONCreated(w, r, &entryShareResponse{ShareCode: shareCode})
+		response.JSONCreated(w, r, shareResponse)
 	} else {
-		response.JSON(w, r, &entryShareResponse{ShareCode: shareCode})
+		response.JSON(w, r, shareResponse)
 	}
+}
+
+// parseShareRequest reads the optional JSON body of the share endpoint. An
+// empty body means no expiration, which keeps the current share link as-is.
+func parseShareRequest(r *http.Request) (entryShareRequest, error) {
+	var shareRequest entryShareRequest
+	if r.Body == nil {
+		return shareRequest, nil
+	}
+
+	decoder := json_parser.NewDecoder(r.Body)
+	if err := decoder.Decode(&shareRequest); err != nil {
+		// An absent body is not an error: the client only wants to share.
+		if errors.Is(err, io.EOF) {
+			return entryShareRequest{}, nil
+		}
+		return entryShareRequest{}, err
+	}
+
+	return shareRequest, nil
 }
 
 func (h *handler) unshareEntryHandler(w http.ResponseWriter, r *http.Request) {

@@ -1590,4 +1590,10 @@ var migrations = [...]func(tx *sql.Tx) error{
 		_, err = tx.Exec(sql)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// share_expires_at is NULL for share links that never expire, which is
+		// the case for every link created before this migration.
+		_, err = tx.Exec(`ALTER TABLE entries ADD COLUMN share_expires_at timestamp with time zone;`)
+		return err
+	},
 }

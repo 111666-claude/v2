@@ -1723,3 +1723,63 @@ func TestEntryIDsWithCombinedFilter(t *testing.T) {
 		t.Fatalf("Expected %s, got %s", asJSON(expected), asJSON(res))
 	}
 }
+
+func TestShareEntryWithExpiration(t *testing.T) {
+	expiresAt := time.Date(2027, time.January, 2, 3, 4, 5, 0, time.UTC)
+	expected := &ShareCodeResponse{
+		ShareCode:      "ExpiringShareCode",
+		ShareExpiresAt: &expiresAt,
+	}
+
+	client := NewClientWithOptions(
+		"http://mf",
+		WithHTTPClient(
+			newFakeHTTPClient(t, func(t *testing.T, req *http.Request) *http.Response {
+				expectRequest(t, http.MethodPost, "http://mf/v1/entries/1/share", func(body io.Reader) {
+					expectFromJSON(t, body, &ShareCreationRequest{ExpiresAt: &expiresAt})
+				}, req)
+				return jsonResponseFrom(t, http.StatusCreated, http.Header{}, expected)
+			})))
+
+	response, err := client.ShareEntryWithExpirationContext(t.Context(), 1, expiresAt)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if response.ShareCode != expected.ShareCode {
+		t.Fatalf("Expected share code %q, got %q", expected.ShareCode, response.ShareCode)
+	}
+	if response.ShareExpiresAt == nil || !response.ShareExpiresAt.Equal(expiresAt) {
+		t.Fatalf("Expected expiration %v, got %v", expiresAt, response.ShareExpiresAt)
+	}
+}
+
+func TestShareEntryWithoutExpirationSendsNoBody(t *testing.T) {
+	expected := ShareCodeResponse{ShareCode: "ShareCode"}
+
+	client := NewClientWithOptions(
+		"http://mf",
+		WithHTTPClient(
+			newFakeHTTPClient(t, func(t *testing.T, req *http.Request) *http.Response {
+				expectRequest(t, http.MethodPost, "http://mf/v1/entries/1/share", func(body io.Reader) {
+					if body == nil {
+						return
+					}
+					data, err := io.ReadAll(body)
+					if err != nil {
+						t.Fatalf("Unable to read body: %v", err)
+					}
+					if len(data) != 0 {
+						t.Fatalf("Expected an empty body, got %q", data)
+					}
+				}, req)
+				return jsonResponseFrom(t, http.StatusOK, http.Header{}, expected)
+			})))
+
+	shareCode, err := client.ShareEntryContext(t.Context(), 1)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if shareCode != expected.ShareCode {
+		t.Fatalf("Expected share code %q, got %q", expected.ShareCode, shareCode)
+	}
+}

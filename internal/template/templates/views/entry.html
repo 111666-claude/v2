@@ -90,11 +90,32 @@
                 </li>
                 {{ end }}
                 {{ if .entry.ShareCode }}
+                {{ if isShareExpired .entry.ShareExpiresAt }}
+                <li>
+                    <span class="item-meta-info-share-expiration" title="{{ isodate .entry.ShareExpiresAt }}">{{ t "entry.share.expired" }}</span>
+                </li>
+                {{ else }}
                 <li>
                     <a href="{{ routePath "/share/%s" .entry.ShareCode }}"
                         title="{{ t "entry.shared_entry.title" }}"
                         data-share-status="shared"
                         {{ if $.user.OpenExternalLinksInNewTab }}target="_blank"{{ end }}>{{ icon "share" }}<span class="icon-label">{{ t "entry.shared_entry.label" }}</span></a>
+                </li>
+                {{ if .entry.ShareExpiresAt }}
+                <li>
+                    <span class="item-meta-info-share-expiration" title="{{ isodate .entry.ShareExpiresAt }}">{{ t "entry.share.expires_in" (duration .entry.ShareExpiresAt) }}</span>
+                </li>
+                {{ end }}
+                {{ end }}
+                <li>
+                    <form method="post" action="{{ routePath "/entry/share/%d" .entry.ID }}">
+                        <input type="hidden" name="csrf" value="{{ .csrf }}">
+                        <input type="datetime-local" name="expires_at"
+                            value="{{ if .entry.ShareExpiresAt }}{{ datetimeLocal $.user.Timezone .entry.ShareExpiresAt }}{{ end }}"
+                            title="{{ t "entry.share.expiration.title" }}"
+                            aria-label="{{ t "entry.share.expiration.title" }}">
+                        <button type="submit" class="page-button">{{ icon "refresh" }}<span class="icon-label">{{ t "entry.share.renew" }}</span></button>
+                    </form>
                 </li>
                 <li>
                     <button
@@ -110,6 +131,9 @@
                 <li>
                     <form method="post" action="{{ routePath "/entry/share/%d" .entry.ID }}">
                         <input type="hidden" name="csrf" value="{{ .csrf }}">
+                        <input type="datetime-local" name="expires_at"
+                            title="{{ t "entry.share.expiration.title" }}"
+                            aria-label="{{ t "entry.share.expiration.title" }}">
                         <button type="submit" class="page-button">
                             {{ icon "share" }}<span class="icon-label">{{ t "entry.share.label" }}</span>
                         </button>

@@ -53,9 +53,11 @@
                         {{ .Title }}
                     </a>
                     {{ if .ShareCode }}
+                    {{ if not (isShareExpired .ShareExpiresAt) }}
                     <a href="{{ routePath "/share/%s" .ShareCode }}"
                         title="{{ t "entry.shared_entry.title" }}"
                         {{ if $.user.OpenExternalLinksInNewTab }}target="_blank"{{ end }}>{{ icon "share" }}</a>
+                    {{ end }}
                     {{ end }}
                 </h2>
                 <span class="category"><a href="{{ routePath "/category/%d/entries" .Feed.Category.ID }}">{{ .Feed.Category.Title }}</a></span>
@@ -68,6 +70,11 @@
                     <li class="item-meta-info-timestamp">
                         <time datetime="{{ isodate .Date }}" title="{{ isodate .Date }}">{{ elapsed $.user.Timezone .Date }}</time>
                     </li>
+                    {{ if .ShareExpiresAt }}
+                    <li class="item-meta-info-share-expiration">
+                        <time datetime="{{ isodate .ShareExpiresAt }}" title="{{ isodate .ShareExpiresAt }}">{{ if isShareExpired .ShareExpiresAt }}{{ t "entry.share.expired" }}{{ else }}{{ t "entry.share.expires_in" (duration .ShareExpiresAt) }}{{ end }}</time>
+                    </li>
+                    {{ end }}
                 </ul>
                 <ul class="item-meta-icons">
                     <li class="item-meta-icons-delete">

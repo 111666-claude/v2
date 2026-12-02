@@ -92,6 +92,18 @@ func (f *funcMap) Map() template.FuncMap {
 		"isodate": func(ts time.Time) string {
 			return ts.Format("2006-01-02 15:04:05")
 		},
+		"isShareExpired": func(shareExpiresAt *time.Time) bool {
+			return shareExpiresAt != nil && !shareExpiresAt.After(time.Now())
+		},
+		"datetimeLocal": func(tz string, ts time.Time) string {
+			if ts.IsZero() {
+				return ""
+			}
+			if location, err := time.LoadLocation(tz); err == nil {
+				ts = ts.In(location)
+			}
+			return ts.Format("2006-01-02T15:04")
+		},
 		"theme_color": model.ThemeColor,
 		"iconPath":    f.iconPath,
 		"icon":        f.iconFunc(),

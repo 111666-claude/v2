@@ -6,6 +6,7 @@ package validator // import "miniflux.app/v2/internal/validator"
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"miniflux.app/v2/internal/model"
 )
@@ -66,6 +67,28 @@ func ValidateEntryModification(request *model.EntryUpdateRequest) error {
 
 	if request.Content != nil && *request.Content == "" {
 		return errors.New(`the entry content cannot be empty`)
+	}
+
+	return nil
+}
+
+// maxTimestamp is the first time past PostgreSQL's finite timestamp range.
+var maxTimestamp = time.Date(294277, time.January, 1, 0, 0, 0, 0, time.UTC)
+
+// ValidateShareExpiration makes sure a share link expiration is in the future
+// and that PostgreSQL can store it. A link is already inaccessible at its
+// expiration instant, so that instant must be strictly after now.
+func ValidateShareExpiration(expiresAt, now time.Time) error {
+	if expiresAt.IsZero() {
+		return errors.New(`the share expiration date is invalid`)
+	}
+
+	if !expiresAt.After(now) {
+		return errors.New(`the share expiration date must be in the future`)
+	}
+
+	if !expiresAt.Before(maxTimestamp) {
+		return errors.New(`the share expiration date is out of range`)
 	}
 
 	return nil

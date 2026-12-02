@@ -180,16 +180,36 @@ func (e *EntryQueryBuilder) WithoutStatus(status string) *EntryQueryBuilder {
 	return e
 }
 
-// WithShareCode set the entry share code.
+// WithShareCode sets the entry share code. It matches expired links too; callers
+// that serve public content must use WithActiveShareCode instead.
 func (e *EntryQueryBuilder) WithShareCode(shareCode string) *EntryQueryBuilder {
 	e.conditions = append(e.conditions, "e.share_code = $"+strconv.Itoa(len(e.args)+1))
 	e.args = append(e.args, shareCode)
 	return e
 }
 
-// WithShareCodeNotEmpty adds a filter for non-empty share code.
+// WithActiveShareCode sets the entry share code and only matches it while the
+// share link has not expired. Expired links must not be reachable.
+func (e *EntryQueryBuilder) WithActiveShareCode(shareCode string, now time.Time) *EntryQueryBuilder {
+	nArgs := len(e.args) + 1
+	e.conditions = append(e.conditions,
+		fmt.Sprintf("e.share_code = $%d AND (e.share_expires_at IS NULL OR e.share_expires_at > $%d)", nArgs, nArgs+1))
+	e.args = append(e.args, shareCode, now)
+	return e
+}
+
+// WithShareCodeNotEmpty adds a filter for non-empty share code, including
+// expired share links.
 func (e *EntryQueryBuilder) WithShareCodeNotEmpty() *EntryQueryBuilder {
 	e.conditions = append(e.conditions, "e.share_code <> ''")
+	return e
+}
+
+// WithActiveShare adds a filter for share links that are still valid at the
+// given time. Links without expiration stay valid forever.
+func (e *EntryQueryBuilder) WithActiveShare(now time.Time) *EntryQueryBuilder {
+	e.conditions = append(e.conditions, "e.share_code <> '' AND (e.share_expires_at IS NULL OR e.share_expires_at > $"+strconv.Itoa(len(e.args)+1)+")")
+	e.args = append(e.args, now)
 	return e
 }
 
@@ -327,6 +347,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			e.comments_url,
 			e.author,
 			e.share_code,
+			e.share_expires_at,
 			` + e.contentColumn() + `,
 			e.status,
 			e.starred,
@@ -399,6 +420,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			&entry.CommentsURL,
 			&entry.Author,
 			&entry.ShareCode,
+			&entry.ShareExpiresAt,
 			&entry.Content,
 			&entry.Status,
 			&entry.Starred,

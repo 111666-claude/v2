@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Client holds API procedure calls.
@@ -1142,18 +1143,46 @@ func (c *Client) ShareEntry(entryID int64) (string, error) {
 
 // ShareEntryContext returns the share code of an entry, creating one if needed.
 func (c *Client) ShareEntryContext(ctx context.Context, entryID int64) (string, error) {
-	body, err := c.request.Post(ctx, fmt.Sprintf("/v1/entries/%d/share", entryID), nil)
+	response, err := c.shareEntry(ctx, entryID, nil)
 	if err != nil {
 		return "", err
+	}
+	return response.ShareCode, nil
+}
+
+// ShareEntryWithExpiration shares an entry until the given time and returns the
+// share code and its expiration. Renewing an existing, still valid share keeps
+// its code; an expired share code is never revived and a new one is created.
+func (c *Client) ShareEntryWithExpiration(entryID int64, expiresAt time.Time) (*ShareCodeResponse, error) {
+	ctx, cancel := withDefaultTimeout()
+	defer cancel()
+	return c.ShareEntryWithExpirationContext(ctx, entryID, expiresAt)
+}
+
+// ShareEntryWithExpirationContext shares an entry until the given time.
+func (c *Client) ShareEntryWithExpirationContext(ctx context.Context, entryID int64, expiresAt time.Time) (*ShareCodeResponse, error) {
+	return c.shareEntry(ctx, entryID, &ShareCreationRequest{ExpiresAt: &expiresAt})
+}
+
+func (c *Client) shareEntry(ctx context.Context, entryID int64, shareRequest *ShareCreationRequest) (*ShareCodeResponse, error) {
+	var body io.ReadCloser
+	var err error
+	if shareRequest == nil {
+		body, err = c.request.Post(ctx, fmt.Sprintf("/v1/entries/%d/share", entryID), nil)
+	} else {
+		body, err = c.request.Post(ctx, fmt.Sprintf("/v1/entries/%d/share", entryID), shareRequest)
+	}
+	if err != nil {
+		return nil, err
 	}
 	defer body.Close()
 
 	var response ShareCodeResponse
 	if err := json.NewDecoder(body).Decode(&response); err != nil {
-		return "", fmt.Errorf("miniflux: response error (%v)", err)
+		return nil, fmt.Errorf("miniflux: response error (%v)", err)
 	}
 
-	return response.ShareCode, nil
+	return &response, nil
 }
 
 // UnshareEntry removes the share code of an entry.

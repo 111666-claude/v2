@@ -5,14 +5,17 @@ package api_test
 
 import (
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 
 	miniflux "miniflux.app/v2/client"
 	"miniflux.app/v2/internal/http/server/servertest"
 	"miniflux.app/v2/internal/model"
+	"miniflux.app/v2/internal/storage"
 )
 
 const skipIntegrationTestsMessage = `Set TEST_DATABASE_URL to a PostgreSQL database to run the API integration tests`
@@ -27,6 +30,7 @@ type integrationTestConfig struct {
 	testAdminPassword   string
 	testRegularUsername string
 	testRegularPassword string
+	store               *storage.Storage
 }
 
 func TestMain(m *testing.M) {
@@ -63,6 +67,7 @@ func startIntegrationTestServer(databaseURL string) (func(), error) {
 		testAdminPassword:   "test123",
 		testRegularUsername: "regular_test_user",
 		testRegularPassword: "regular_test_user_password",
+		store:               testServer.Store,
 	}
 
 	if !testServer.Store.UserExists(testConfig.testAdminUsername) {
@@ -130,7 +135,24 @@ func (c *integrationTestConfig) newRegularUser(t *testing.T) (*miniflux.Client, 
 func (c *integrationTestConfig) requestStatus(t *testing.T, user *miniflux.User, method, path string) int {
 	t.Helper()
 
-	request, err := http.NewRequest(method, c.testBaseURL+path, nil)
+	response := c.request(t, user, method, path, "")
+	defer response.Body.Close()
+
+	return response.StatusCode
+}
+
+// request sends a raw API request authenticated as the regular user and returns
+// the response. The body is sent as-is, which lets tests cover payloads that the
+// client library does not produce.
+func (c *integrationTestConfig) request(t *testing.T, user *miniflux.User, method, path, body string) *http.Response {
+	t.Helper()
+
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+
+	request, err := http.NewRequest(method, c.testBaseURL+path, reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,9 +162,8 @@ func (c *integrationTestConfig) requestStatus(t *testing.T, user *miniflux.User,
 	if err != nil {
 		t.Fatal(err)
 	}
-	response.Body.Close()
 
-	return response.StatusCode
+	return response
 }
 
 // listFeedEntries returns the entries of the feed that match the filter.

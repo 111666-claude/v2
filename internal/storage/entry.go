@@ -644,23 +644,44 @@ func (s *Storage) MarkCategoryAsRead(userID, categoryID int64, before time.Time)
 	return nil
 }
 
-// EntryShareCode returns the entry share code, generating one if needed, and whether it was created.
-func (s *Storage) EntryShareCode(userID int64, entryID int64) (shareCode string, created bool, err error) {
+// EntryShareCodeWithExpiration returns the entry share code, generating one if needed, and whether it was created.
+// A non-nil expiresAt sets or renews the expiration of the share link.
+//
+// An expired code is never revived: sharing an entry whose previous link expired
+// generates a new code, so that the old public URL stays dead for good. Sharing
+// an entry that is already shared with a valid link keeps the current code and
+// can renew its expiration.
+func (s *Storage) EntryShareCodeWithExpiration(userID int64, entryID int64, expiresAt *time.Time) (shareCode string, actualExpiresAt *time.Time, created bool, err error) {
+	now := s.Now()
+	newShareCode := crypto.GenerateRandomStringHex(20)
+	renew := expiresAt != nil
+
 	// A single statement keeps concurrent calls from overwriting each other's code.
 	query := `
 		UPDATE
 			entries
 		SET
-			share_code = CASE WHEN share_code = '' THEN $1 ELSE share_code END,
-			changed_at = CASE WHEN share_code = '' THEN now() ELSE changed_at END
+			share_code = CASE
+				WHEN share_code = '' OR (share_expires_at IS NOT NULL AND share_expires_at <= $1) THEN $2
+				ELSE share_code
+			END,
+			share_expires_at = CASE
+				WHEN share_code = '' OR (share_expires_at IS NOT NULL AND share_expires_at <= $1) THEN $3
+				WHEN $4 THEN $3
+				ELSE share_expires_at
+			END,
+			changed_at = CASE
+				WHEN share_code = '' OR (share_expires_at IS NOT NULL AND share_expires_at <= $1) OR $4 THEN now()
+				ELSE changed_at
+			END
 		WHERE
-			user_id=$2 AND
-			id=$3
+			user_id=$5 AND
+			id=$6
 		RETURNING
-			share_code
+			share_code,
+			share_expires_at
 	`
-	newShareCode := crypto.GenerateRandomStringHex(20)
-	err = s.db.QueryRow(query, newShareCode, userID, entryID).Scan(&shareCode)
+	err = s.db.QueryRow(query, now, newShareCode, expiresAt, renew, userID, entryID).Scan(&shareCode, &actualExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrEntryNotFound
 		return
@@ -680,6 +701,7 @@ func (s *Storage) UnshareEntry(userID int64, entryID int64) (err error) {
 			entries
 		SET
 			share_code = '',
+			share_expires_at = NULL,
 			changed_at = CASE WHEN share_code <> '' THEN now() ELSE changed_at END
 		WHERE
 			user_id=$1 AND

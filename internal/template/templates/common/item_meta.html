@@ -37,12 +37,14 @@
                 >{{ if .entry.Starred }}{{ icon "unstar" }}{{ else }}{{ icon "star" }}{{ end }}<span class="icon-label">{{ if .entry.Starred }}{{ t "entry.starred.toggle.off" }}{{ else }}{{ t "entry.starred.toggle.on" }}{{ end }}</span></button>
         </li>
         {{ if .entry.ShareCode }}
+            {{ if not (isShareExpired .entry.ShareExpiresAt) }}
             <li class="item-meta-icons-share">
                 <a href="{{ routePath "/share/%s" .entry.ShareCode }}"
                     aria-describedby="entry-title-{{ .entry.ID }}"
                     title="{{ t "entry.shared_entry.title" }}"
                     {{ if $.user.OpenExternalLinksInNewTab }}target="_blank"{{ end }}>{{ icon "share" }}<span class="icon-label">{{ t "entry.shared_entry.label" }}</span></a>
             </li>
+            {{ end }}
             <li class="item-meta-icons-delete">
                 <button
                     aria-describedby="entry-title-{{ .entry.ID }}"
