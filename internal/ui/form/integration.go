@@ -138,6 +138,10 @@ type IntegrationForm struct {
 	GotifyURL                        string
 	GotifyToken                      string
 	GotifyPriority                   int
+	HTTPActionEnabled                bool
+	HTTPActionURL                    string
+	HTTPActionMethod                 string
+	HTTPActionPayload                string
 }
 
 // Merge copy form values to the model.
@@ -264,6 +268,10 @@ func (i IntegrationForm) Merge(integration *model.Integration) {
 	integration.GotifyURL = i.GotifyURL
 	integration.GotifyToken = i.GotifyToken
 	integration.GotifyPriority = i.GotifyPriority
+	integration.HTTPActionEnabled = i.HTTPActionEnabled
+	integration.HTTPActionURL = i.HTTPActionURL
+	integration.HTTPActionMethod = i.HTTPActionMethod
+	integration.HTTPActionPayload = i.HTTPActionPayload
 }
 
 // ValidateGoogleReader ensures the Google Reader integration is not enabled without credentials.
@@ -273,6 +281,26 @@ func (i IntegrationForm) ValidateGoogleReader(storedPasswordHash string) *locale
 	}
 	if i.GoogleReaderUsername == "" || (i.GoogleReaderPassword == "" && storedPasswordHash == "") {
 		return locale.NewLocalizedError("error.googlereader_missing_required_fields")
+	}
+	return nil
+}
+
+// ValidateHTTPAction ensures the generic HTTP action is not enabled with an
+// incomplete or unsupported configuration.
+func (i IntegrationForm) ValidateHTTPAction() *locale.LocalizedError {
+	if !i.HTTPActionEnabled {
+		return nil
+	}
+	if i.HTTPActionURL == "" {
+		return locale.NewLocalizedError("error.http_action_missing_url")
+	}
+	if i.HTTPActionMethod != http.MethodGet && i.HTTPActionMethod != http.MethodPost {
+		return locale.NewLocalizedError("error.http_action_invalid_method")
+	}
+	switch i.HTTPActionPayload {
+	case "entry_id", "link", "json":
+	default:
+		return locale.NewLocalizedError("error.http_action_invalid_payload")
 	}
 	return nil
 }
@@ -406,6 +434,10 @@ func NewIntegrationForm(r *http.Request) *IntegrationForm {
 		GotifyURL:                        r.FormValue("gotify_url"),
 		GotifyToken:                      r.FormValue("gotify_token"),
 		GotifyPriority:                   gotifyPriority,
+		HTTPActionEnabled:                r.FormValue("http_action_enabled") == "1",
+		HTTPActionURL:                    r.FormValue("http_action_url"),
+		HTTPActionMethod:                 r.FormValue("http_action_method"),
+		HTTPActionPayload:                r.FormValue("http_action_payload"),
 	}
 }
 

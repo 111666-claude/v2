@@ -737,6 +737,35 @@
             </div>
         </div>
     </details>
+
+    <details {{ if .form.HTTPActionEnabled }}open{{ end }}>
+        <summary>{{ t "form.integration.http_action_title" }}</summary>
+        <div class="form-section">
+            <label>
+                <input type="checkbox" name="http_action_enabled" value="1" {{ if .form.HTTPActionEnabled }}checked{{ end }}> {{ t "form.integration.http_action_activate" }}
+            </label>
+
+            <label for="form-http-action-url">{{ t "form.integration.http_action_url" }}</label>
+            <input type="url" name="http_action_url" id="form-http-action-url" value="{{ .form.HTTPActionURL }}" placeholder="https://archive.example.org/entries" spellcheck="false">
+
+            <label for="form-http-action-method">{{ t "form.integration.http_action_method" }}</label>
+            <select name="http_action_method" id="form-http-action-method">
+                <option value="POST" {{ if or (eq .form.HTTPActionMethod "POST") (eq .form.HTTPActionMethod "") }}selected{{ end }}>POST</option>
+                <option value="GET" {{ if eq .form.HTTPActionMethod "GET" }}selected{{ end }}>GET</option>
+            </select>
+
+            <label for="form-http-action-payload">{{ t "form.integration.http_action_payload" }}</label>
+            <select name="http_action_payload" id="form-http-action-payload">
+                <option value="json" {{ if or (eq .form.HTTPActionPayload "json") (eq .form.HTTPActionPayload "") }}selected{{ end }}>{{ t "form.integration.http_action_payload_json" }}</option>
+                <option value="entry_id" {{ if eq .form.HTTPActionPayload "entry_id" }}selected{{ end }}>{{ t "form.integration.http_action_payload_entry_id" }}</option>
+                <option value="link" {{ if eq .form.HTTPActionPayload "link" }}selected{{ end }}>{{ t "form.integration.http_action_payload_link" }}</option>
+            </select>
+
+            <div class="buttons">
+                <button type="submit" class="button button-primary" data-label-loading="{{ t "form.submit.saving" }}">{{ t "action.update" }}</button>
+            </div>
+        </div>
+    </details>
 </form>
 
 <h3>{{ t "page.integration.bookmarklet" }}</h3>

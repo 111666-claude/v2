@@ -13,6 +13,7 @@ import (
 	"miniflux.app/v2/internal/integration/discord"
 	"miniflux.app/v2/internal/integration/espial"
 	"miniflux.app/v2/internal/integration/gotify"
+	"miniflux.app/v2/internal/integration/httpaction"
 	"miniflux.app/v2/internal/integration/instapaper"
 	"miniflux.app/v2/internal/integration/karakeep"
 	"miniflux.app/v2/internal/integration/linkace"
@@ -499,6 +500,28 @@ func SendEntry(entry *model.Entry, userIntegrations *model.Integration) {
 		client := raindrop.NewClient(userIntegrations.RaindropToken, userIntegrations.RaindropCollectionID, userIntegrations.RaindropTags)
 		if err := client.CreateRaindrop(entry.URL, entry.Title); err != nil {
 			slog.Error("Unable to send entry to Raindrop",
+				slog.Int64("user_id", userIntegrations.UserID),
+				slog.Int64("entry_id", entry.ID),
+				slog.String("entry_url", entry.URL),
+				slog.Any("error", err),
+			)
+		}
+	}
+
+	if userIntegrations.HTTPActionEnabled {
+		slog.Debug("Sending entry to the user HTTP action endpoint",
+			slog.Int64("user_id", userIntegrations.UserID),
+			slog.Int64("entry_id", entry.ID),
+			slog.String("entry_url", entry.URL),
+		)
+
+		client := httpaction.NewClient(
+			userIntegrations.HTTPActionURL,
+			userIntegrations.HTTPActionMethod,
+			userIntegrations.HTTPActionPayload,
+		)
+		if err := client.SendEntry(entry, userIntegrations.UserID); err != nil {
+			slog.Error("Unable to send entry to the user HTTP action endpoint",
 				slog.Int64("user_id", userIntegrations.UserID),
 				slog.Int64("entry_id", entry.ID),
 				slog.String("entry_url", entry.URL),

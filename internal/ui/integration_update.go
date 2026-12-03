@@ -87,6 +87,18 @@ func (h *handler) updateIntegration(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if validationErr := integrationForm.ValidateHTTPAction(); validationErr != nil {
+		sess.SetErrorMessage(validationErr.Translate(sess.Language()))
+		response.HTMLRedirect(w, r, h.routePath("/integrations"))
+		return
+	}
+
+	if !integrationForm.HTTPActionEnabled {
+		integration.HTTPActionURL = ""
+		integration.HTTPActionMethod = ""
+		integration.HTTPActionPayload = ""
+	}
+
 	err = h.store.UpdateIntegration(integration)
 	if err != nil {
 		response.HTMLServerError(w, r, err)

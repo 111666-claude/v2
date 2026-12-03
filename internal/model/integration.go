@@ -131,4 +131,8 @@ type Integration struct {
 	GotifyURL                        string
 	GotifyToken                      string
 	GotifyPriority                   int
+	HTTPActionEnabled                bool
+	HTTPActionURL                    string
+	HTTPActionMethod                 string
+	HTTPActionPayload                string
 }

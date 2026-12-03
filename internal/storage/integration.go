@@ -238,7 +238,11 @@ func (s *Storage) Integration(userID int64) (*model.Integration, error) {
 			gotify_enabled,
 			gotify_url,
 			gotify_token,
-			gotify_priority
+			gotify_priority,
+			http_action_enabled,
+			http_action_url,
+			http_action_method,
+			http_action_payload
 		FROM
 			integrations
 		WHERE
@@ -372,6 +376,10 @@ func (s *Storage) Integration(userID int64) (*model.Integration, error) {
 		&integration.GotifyURL,
 		&integration.GotifyToken,
 		&integration.GotifyPriority,
+		&integration.HTTPActionEnabled,
+		&integration.HTTPActionURL,
+		&integration.HTTPActionMethod,
+		&integration.HTTPActionPayload,
 	)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -513,7 +521,11 @@ func (s *Storage) UpdateIntegration(integration *model.Integration) error {
 			gotify_enabled=$122,
 			gotify_url=$123,
 			gotify_token=$124,
-			gotify_priority=$125
+			gotify_priority=$125,
+			http_action_enabled=$127,
+			http_action_url=$128,
+			http_action_method=$129,
+			http_action_payload=$130
 		WHERE
 			user_id=$126
 	`
@@ -645,6 +657,10 @@ func (s *Storage) UpdateIntegration(integration *model.Integration) error {
 		integration.GotifyToken,
 		integration.GotifyPriority,
 		integration.UserID,
+		integration.HTTPActionEnabled,
+		integration.HTTPActionURL,
+		integration.HTTPActionMethod,
+		integration.HTTPActionPayload,
 	)
 
 	if err != nil {
@@ -688,7 +704,8 @@ func (s *Storage) HasSaveEntry(userID int64) (result bool) {
 				cubox_enabled='t' OR
 				discord_enabled='t' OR
 				slack_enabled='t' OR
-				archiveorg_enabled='t'
+				archiveorg_enabled='t' OR
+				http_action_enabled='t'
 			)
 	`
 	if err := s.db.QueryRow(query, userID).Scan(&result); err != nil {

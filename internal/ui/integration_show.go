@@ -149,6 +149,10 @@ func (h *handler) showIntegrationPage(w http.ResponseWriter, r *http.Request) {
 		GotifyURL:                        integration.GotifyURL,
 		GotifyToken:                      integration.GotifyToken,
 		GotifyPriority:                   integration.GotifyPriority,
+		HTTPActionEnabled:                integration.HTTPActionEnabled,
+		HTTPActionURL:                    integration.HTTPActionURL,
+		HTTPActionMethod:                 integration.HTTPActionMethod,
+		HTTPActionPayload:                integration.HTTPActionPayload,
 	}
 
 	view := view.New(h.tpl, r)
