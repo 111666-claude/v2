@@ -10,6 +10,7 @@ import (
 	"miniflux.app/v2/internal/http/response"
 	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/ui/view"
+	"miniflux.app/v2/internal/validator"
 )
 
 func (h *handler) showSearchEntryPage(w http.ResponseWriter, r *http.Request) {
@@ -23,10 +24,20 @@ func (h *handler) showSearchEntryPage(w http.ResponseWriter, r *http.Request) {
 	searchQuery := request.QueryStringParam(r, "q", "")
 	unreadOnly := request.QueryBoolParam(r, "unread", false)
 
-	entry, err := h.store.NewEntryQueryBuilder(user.ID).
-		WithSearchQuery(searchQuery).
-		WithEntryIDs(entryID).
-		GetEntry()
+	searchKeyword, searchExpressions, err := validator.ParseSearchQuery(searchQuery)
+	if err != nil {
+		response.HTMLBadRequest(w, r, err)
+		return
+	}
+
+	entryBuilder := h.store.NewEntryQueryBuilder(user.ID).
+		WithSearchQuery(searchKeyword).
+		WithEntryIDs(entryID)
+	for _, expression := range searchExpressions {
+		entryBuilder.WithSearchFieldFilter(expression.Field, expression.Pattern)
+	}
+
+	entry, err := entryBuilder.GetEntry()
 	if err != nil {
 		response.HTMLServerError(w, r, err)
 		return
@@ -53,7 +64,10 @@ func (h *handler) showSearchEntryPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	entryPaginationBuilder := h.store.NewEntryPaginationBuilder(user.ID, entry.ID, user.EntryOrder, user.EntryDirection).
-		WithSearchQuery(searchQuery)
+		WithSearchQuery(searchKeyword)
+	for _, expression := range searchExpressions {
+		entryPaginationBuilder.WithSearchFieldFilter(expression.Field, expression.Pattern)
+	}
 	if unreadOnly {
 		if entry.Status == model.EntryStatusRead {
 			entryPaginationBuilder = entryPaginationBuilder.WithStatusOrEntryID(model.EntryStatusUnread, entry.ID)

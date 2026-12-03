@@ -10,6 +10,7 @@ import (
 	"miniflux.app/v2/internal/http/response"
 	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/ui/view"
+	"miniflux.app/v2/internal/validator"
 )
 
 func (h *handler) showSearchPage(w http.ResponseWriter, r *http.Request) {
@@ -23,15 +24,32 @@ func (h *handler) showSearchPage(w http.ResponseWriter, r *http.Request) {
 	unreadOnly := request.QueryBoolParam(r, "unread", false)
 	offset := request.QueryIntParam(r, "offset", 0)
 
+	// Parse the restricted EntryTitle/EntryTag expressions embedded in the
+	// search query. Reject invalid fields or regexes before touching the
+	// database instead of falling back to a full-library search.
+	searchKeyword, searchExpressions, err := validator.ParseSearchQuery(searchQuery)
+	if err != nil {
+		response.HTMLBadRequest(w, r, err)
+		return
+	}
+
 	var entries model.Entries
 	var entriesCount int
 
 	if searchQuery != "" {
 		builder := h.store.NewEntryQueryBuilder(user.ID).
-			WithSearchQuery(searchQuery).
+			WithSearchQuery(searchKeyword).
 			WithoutContent().
 			WithOffset(offset).
 			WithLimit(user.EntriesPerPage)
+
+		for _, expression := range searchExpressions {
+			builder.WithSearchFieldFilter(expression.Field, expression.Pattern)
+		}
+
+		// Unique tiebreaker after the search ranking expression so that pages
+		// are stable when rank and publication time are equal.
+		builder.WithSorting("id", "DESC")
 
 		if unreadOnly {
 			builder = builder.WithStatuses(model.EntryStatusUnread)

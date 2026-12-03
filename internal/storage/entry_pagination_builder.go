@@ -34,6 +34,27 @@ func (e *entryPaginationBuilder) WithSearchQuery(query string) *entryPaginationB
 	return e
 }
 
+// WithSearchFieldFilter adds a restricted Field=Regex search expression to the
+// pagination condition so previous/next navigation stays inside the same
+// result set as the search page.
+func (e *entryPaginationBuilder) WithSearchFieldFilter(field, pattern string) *entryPaginationBuilder {
+	if pattern == "" {
+		return e
+	}
+
+	switch field {
+	case "EntryTitle":
+		e.conditions = append(e.conditions, fmt.Sprintf("e.title ~* $%d", len(e.args)+1))
+		e.args = append(e.args, pattern)
+	case "EntryTag":
+		e.conditions = append(e.conditions, fmt.Sprintf(
+			"EXISTS (SELECT 1 FROM unnest(e.tags) AS search_tag WHERE search_tag ~* $%d)", len(e.args)+1))
+		e.args = append(e.args, pattern)
+	}
+
+	return e
+}
+
 // WithStarred adds starred to the condition.
 func (e *entryPaginationBuilder) WithStarred() *entryPaginationBuilder {
 	e.conditions = append(e.conditions, "e.starred is true")

@@ -35,6 +35,12 @@ type entryFilters struct {
 	changedBefore   int64
 	changedAfter    int64
 	search          string
+	// searchKeyword is the residual full-text portion of search after the
+	// restricted Field=Regex expressions were extracted.
+	searchKeyword string
+	// searchExpressions are the validated EntryTitle/EntryTag expressions
+	// embedded in the search query, combined with searchKeyword using AND.
+	searchExpressions []validator.SearchExpression
 }
 
 // parseEntryFilters reads the entry filters shared by the entry endpoints.
@@ -89,6 +95,18 @@ func parseEntryFilters(r *http.Request, feedID, categoryID int64) (entryFilters,
 	if err := validateEntryFilterText("search", filters.search); err != nil {
 		return entryFilters{}, err
 	}
+
+	// Parse the restricted Field=Regex expressions (EntryTitle/EntryTag)
+	// embedded in the search query. Invalid fields, malformed or overly
+	// expensive regular expressions are rejected here, before any database
+	// query is built or executed.
+	searchKeyword, searchExpressions, err := validator.ParseSearchQuery(filters.search)
+	if err != nil {
+		return entryFilters{}, err
+	}
+	filters.searchKeyword = searchKeyword
+	filters.searchExpressions = searchExpressions
+
 	for _, tag := range filters.tags {
 		if err := validateEntryFilterText("tags", tag); err != nil {
 			return entryFilters{}, err
@@ -150,7 +168,10 @@ func (filters entryFilters) apply(builder *storage.EntryQueryBuilder) {
 		builder.AfterChangedDate(time.Unix(filters.changedAfter, 0))
 	}
 
-	builder.WithSearchQuery(filters.search)
+	builder.WithSearchQuery(filters.searchKeyword)
+	for _, expression := range filters.searchExpressions {
+		builder.WithSearchFieldFilter(expression.Field, expression.Pattern)
+	}
 }
 
 func (h *handler) validateEntryFilterScope(w http.ResponseWriter, r *http.Request, filters entryFilters) bool {

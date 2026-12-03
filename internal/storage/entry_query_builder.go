@@ -64,6 +64,36 @@ func (e *EntryQueryBuilder) WithSearchQuery(query string) *EntryQueryBuilder {
 	return e
 }
 
+// WithSearchFieldFilter adds a restricted Field=Regex search expression to the
+// conditions. The field name is one of the allowlisted search fields
+// (EntryTitle or EntryTag); the pattern is a validated regular expression
+// passed as a parameter so it can never be interpreted as SQL. Conditions added
+// here participate in both GetEntries and CountEntries because they share the
+// same condition list and arguments.
+func (e *EntryQueryBuilder) WithSearchFieldFilter(field, pattern string) *EntryQueryBuilder {
+	if pattern == "" {
+		return e
+	}
+
+	switch field {
+	case "EntryTitle":
+		nArgs := len(e.args) + 1
+		e.conditions = append(e.conditions, fmt.Sprintf("e.title ~* $%d", nArgs))
+		e.args = append(e.args, pattern)
+	case "EntryTag":
+		nArgs := len(e.args) + 1
+		// Match the regular expression against each tag individually, matching
+		// the semantics of the Go filter rules (regexp.MatchString per tag)
+		// while keeping the evaluation inside the database for count/pagination
+		// consistency.
+		e.conditions = append(e.conditions, fmt.Sprintf(
+			"EXISTS (SELECT 1 FROM unnest(e.tags) AS search_tag WHERE search_tag ~* $%d)", nArgs))
+		e.args = append(e.args, pattern)
+	}
+
+	return e
+}
+
 // WithStarred adds starred filter.
 func (e *EntryQueryBuilder) WithStarred(starred bool) *EntryQueryBuilder {
 	if starred {
