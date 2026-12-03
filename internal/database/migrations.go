@@ -1617,4 +1617,33 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// State of the subscription manifest sync (see internal/manifest).
+		// These tables remember which categories/feeds are managed by an
+		// administrator-provided manifest and the fingerprint of the
+		// desired state that was last applied. The fingerprint lets the
+		// sync detect manual edits made outside the manifest so they are
+		// reported instead of being silently overwritten. Rows disappear
+		// automatically when their category/feed is removed.
+		_, err = tx.Exec(`
+			CREATE TABLE managed_categories (
+				id bigint not null primary key references categories(id) on delete cascade,
+				user_id int not null references users(id) on delete cascade,
+				manifest_title text not null,
+				desired_fingerprint text not null,
+				applied_at timestamp with time zone not null default now()
+			);
+
+			CREATE TABLE managed_feeds (
+				id bigint not null primary key references feeds(id) on delete cascade,
+				user_id int not null references users(id) on delete cascade,
+				normalized_feed_url text not null,
+				desired_fingerprint text not null,
+				applied_at timestamp with time zone not null default now()
+			);
+
+			CREATE UNIQUE INDEX managed_feeds_user_url_idx ON managed_feeds (user_id, normalized_feed_url);
+		`)
+		return err
+	},
 }

@@ -19,21 +19,22 @@ import (
 )
 
 const (
-	flagInfoHelp             = "Show build information"
-	flagVersionHelp          = "Show application version"
-	flagMigrateHelp          = "Run SQL migrations"
-	flagFlushSessionsHelp    = "Flush all sessions (disconnect users)"
-	flagCreateAdminHelp      = "Create an admin user from an interactive terminal"
-	flagResetPasswordHelp    = "Reset user password"
-	flagResetFeedErrorsHelp  = "Clear all feed errors for all users"
-	flagDebugModeHelp        = "Show debug logs"
-	flagConfigFileHelp       = "Load configuration file"
-	flagConfigDumpHelp       = "Print parsed configuration values"
-	flagHealthCheckHelp      = `Perform a health check on the given endpoint (the value "auto" tries to guess the health check endpoint).`
-	flagRefreshFeedsHelp     = "Refresh a batch of feeds and exit"
-	flagRunCleanupTasksHelp  = "Run cleanup tasks (delete old sessions and archive old entries)"
-	flagExportUserFeedsHelp  = "Export user feeds (provide the username as argument)"
-	flagResetNextCheckAtHelp = "Reset the next check time for all feeds"
+	flagInfoHelp              = "Show build information"
+	flagVersionHelp           = "Show application version"
+	flagMigrateHelp           = "Run SQL migrations"
+	flagFlushSessionsHelp     = "Flush all sessions (disconnect users)"
+	flagCreateAdminHelp       = "Create an admin user from an interactive terminal"
+	flagResetPasswordHelp     = "Reset user password"
+	flagResetFeedErrorsHelp   = "Clear all feed errors for all users"
+	flagDebugModeHelp         = "Show debug logs"
+	flagConfigFileHelp        = "Load configuration file"
+	flagConfigDumpHelp        = "Print parsed configuration values"
+	flagHealthCheckHelp       = `Perform a health check on the given endpoint (the value "auto" tries to guess the health check endpoint).`
+	flagRefreshFeedsHelp      = "Refresh a batch of feeds and exit"
+	flagRunCleanupTasksHelp   = "Run cleanup tasks (delete old sessions and archive old entries)"
+	flagExportUserFeedsHelp   = "Export user feeds (provide the username as argument)"
+	flagResetNextCheckAtHelp  = "Reset the next check time for all feeds"
+	flagSyncSubscriptionsHelp = "Apply the administrator-managed subscription manifest and exit"
 )
 
 // Parse parses command line arguments.
@@ -55,6 +56,7 @@ func Parse() {
 		flagRefreshFeeds         bool
 		flagRunCleanupTasks      bool
 		flagExportUserFeeds      string
+		flagSyncSubscriptions    bool
 	)
 
 	flag.BoolVar(&flagInfo, "info", false, flagInfoHelp)
@@ -75,6 +77,7 @@ func Parse() {
 	flag.BoolVar(&flagRefreshFeeds, "refresh-feeds", false, flagRefreshFeedsHelp)
 	flag.BoolVar(&flagRunCleanupTasks, "run-cleanup-tasks", false, flagRunCleanupTasksHelp)
 	flag.StringVar(&flagExportUserFeeds, "export-user-feeds", "", flagExportUserFeedsHelp)
+	flag.BoolVar(&flagSyncSubscriptions, "sync-subscriptions", false, flagSyncSubscriptionsHelp)
 	flag.Parse()
 
 	cfg := config.NewConfigParser()
@@ -243,6 +246,25 @@ func Parse() {
 	if flagRunCleanupTasks {
 		runCleanupTasks(store)
 		return
+	}
+
+	if flagSyncSubscriptions {
+		if config.Opts.SubscriptionManifestPath() == "" {
+			printfAndExit("SUBSCRIPTION_MANIFEST_PATH must be configured to run the subscription manifest sync")
+		}
+		if err := syncSubscriptions(store); err != nil {
+			printErrorAndExit(err)
+		}
+		return
+	}
+
+	if config.Opts.SubscriptionManifestSyncOnStart() {
+		if err := syncSubscriptions(store); err != nil {
+			// Fail closed: never start serving with an unapplied managed
+			// manifest. The failed sync is fully rolled back, so the
+			// database is left exactly as it was before the attempt.
+			printErrorAndExit(err)
+		}
 	}
 
 	startDaemon(store)

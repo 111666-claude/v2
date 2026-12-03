@@ -6,6 +6,7 @@ package storage // import "miniflux.app/v2/internal/storage"
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 )
 
@@ -17,6 +18,16 @@ type Storage struct {
 // NewStorage returns a new Storage.
 func NewStorage(db *sql.DB) *Storage {
 	return &Storage{db}
+}
+
+// BeginTx starts a database transaction. Callers are responsible for
+// invoking Commit or Rollback on the returned transaction.
+func (s *Storage) BeginTx() (*sql.Tx, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, fmt.Errorf("store: unable to start transaction: %w", err)
+	}
+	return tx, nil
 }
 
 // DatabaseVersion returns the version of the database which is in use.

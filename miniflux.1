@@ -82,6 +82,13 @@ The username and new password are prompted for.
 .B \-run\-cleanup\-tasks
 Run cleanup tasks (delete old sessions and archive old entries) and exit.
 .TP
+.B \-sync\-subscriptions
+Apply the administrator\-managed subscription manifest referenced by
+.BR SUBSCRIPTION_MANIFEST_PATH ,
+then exit.
+The whole sync runs in one transaction:
+an invalid manifest or a database failure leaves no partial changes.
+.TP
 \fB\-v\fR, \fB\-version\fR
 Show application version and exit.
 
@@ -676,6 +683,33 @@ Must be less than or equal to
 \fBSCHEDULER_ROUND_ROBIN_MAX_INTERVAL\fR.
 .IP
 Default is 60 minutes.
+.TP
+.B SUBSCRIPTION_MANIFEST_PATH
+Path to an administrator\-managed JSON file declaring the categories and
+feeds that must exist for the target users.
+The manifest is validated before any database change and applied
+idempotently by normalized feed URL.
+Subscriptions absent from the manifest are kept,
+and rows edited manually are reported as drift instead of being overwritten.
+.IP
+Default is empty, which disables manifest synchronization.
+.TP
+.B SUBSCRIPTION_MANIFEST_SECRETS_FILE
+Path to a protected JSON file holding the per\-feed username and password
+credentials referenced by the manifest through \fBcredential_ref\fR.
+The file must be a regular, non\-symlinked file restricted to the owner
+(mode 0600 or stricter); its contents are never written to the logs.
+.IP
+Default is empty. Required only when a feed uses \fBcredential_ref\fR.
+.TP
+.B SUBSCRIPTION_MANIFEST_SYNC_ON_START
+Set to 1 to apply the subscription manifest during daemon startup,
+before the HTTP server starts.
+When enabled, an invalid manifest or a failed sync aborts the startup
+because the failed transaction is fully rolled back.
+.IP
+Disabled by default. Use the \fB\-sync\-subscriptions\fR command to apply
+the manifest on demand.
 .TP
 .B TRUSTED_REVERSE_PROXY_NETWORKS
 A comma-separated list of networks (CIDR notation) allowed to use

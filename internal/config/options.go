@@ -597,6 +597,21 @@ func NewConfigOptions() *configOptions {
 					return validateGreaterOrEqualThan(rawValue, 1)
 				},
 			},
+			"SUBSCRIPTION_MANIFEST_PATH": {
+				parsedStringValue: "",
+				rawValue:          "",
+				valueType:         stringType,
+			},
+			"SUBSCRIPTION_MANIFEST_SECRETS_FILE": {
+				parsedStringValue: "",
+				rawValue:          "",
+				valueType:         stringType,
+			},
+			"SUBSCRIPTION_MANIFEST_SYNC_ON_START": {
+				parsedBoolValue: false,
+				rawValue:        "0",
+				valueType:       boolType,
+			},
 			"TRUSTED_REVERSE_PROXY_NETWORKS": {
 				parsedStringList: []string{},
 				rawValue:         "",
@@ -1034,6 +1049,24 @@ func (c *configOptions) SchedulerRoundRobinMaxInterval() time.Duration {
 
 func (c *configOptions) SchedulerRoundRobinMinInterval() time.Duration {
 	return c.options["SCHEDULER_ROUND_ROBIN_MIN_INTERVAL"].parsedDuration
+}
+
+// SubscriptionManifestPath returns the path to the administrator-provided
+// subscription manifest. An empty path disables manifest synchronization.
+func (c *configOptions) SubscriptionManifestPath() string {
+	return c.options["SUBSCRIPTION_MANIFEST_PATH"].parsedStringValue
+}
+
+// SubscriptionManifestSecretsFile returns the path of the protected file
+// holding per-feed credentials referenced by the manifest.
+func (c *configOptions) SubscriptionManifestSecretsFile() string {
+	return c.options["SUBSCRIPTION_MANIFEST_SECRETS_FILE"].parsedStringValue
+}
+
+// SubscriptionManifestSyncOnStart reports whether the manifest is applied
+// during the daemon startup sequence.
+func (c *configOptions) SubscriptionManifestSyncOnStart() bool {
+	return c.options["SUBSCRIPTION_MANIFEST_SYNC_ON_START"].parsedBoolValue
 }
 
 func (c *configOptions) TrustedReverseProxyNetworks() []string {
