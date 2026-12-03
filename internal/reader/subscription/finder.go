@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"strings"
 
-	"miniflux.app/v2/internal/config"
 	"miniflux.app/v2/internal/integration/rssbridge"
 	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/model"
@@ -50,7 +49,7 @@ func (f *subscriptionFinder) FindSubscriptions(websiteURL, rssBridgeURL string, 
 		return nil, localizedError
 	}
 
-	responseBody, localizedError := responseHandler.ReadBody(config.Opts.HTTPClientMaxBodySize())
+	responseBody, localizedError := responseHandler.ReadBody(discoveryMaxBodySize())
 	if localizedError != nil {
 		slog.Warn("Unable to find subscriptions", slog.String("website_url", websiteURL), slog.Any("error", localizedError.Error()))
 		return nil, localizedError
@@ -135,29 +134,33 @@ func (f *subscriptionFinder) FindSubscriptions(websiteURL, rssBridgeURL string, 
 
 func (f *subscriptionFinder) findSubscriptionsFromWebPage(websiteURL string, doc *goquery.Document) (Subscriptions, *locale.LocalizedErrorWrapper) {
 	var subscriptions Subscriptions
-	// There are 4 possible feed formats
+	// There are 4 possible feed formats. subscriptionURLs deduplicates the
+	// hrefs declared in the HTML; validatedURLs deduplicates the effective
+	// addresses after redirects so two links pointing at the same final feed
+	// are only listed once.
 	subscriptionURLs := make(map[string]bool, 4)
+	validatedURLs := make(map[string]bool, 4)
 
 	// Single DOM walk over every <link> with a type attribute, then dispatch on
 	// the MIME type. This is better than doing a separate goquery.Find pass per
 	// type.
 	doc.Find("link[type]").Each(func(_ int, s *goquery.Selection) {
 		typeAttr, _ := s.Attr("type")
-		var feedFormat string
+		var declaredFormat string
 		switch typeAttr {
 		case "application/rss+xml":
-			feedFormat = parser.FormatRSS
+			declaredFormat = parser.FormatRSS
 		case "application/atom+xml":
-			feedFormat = parser.FormatAtom
+			declaredFormat = parser.FormatAtom
 		case "application/feed+json":
-			feedFormat = parser.FormatJSON
+			declaredFormat = parser.FormatJSON
 		case "application/json":
 			// Ignore JSON feed URLs that contain "/wp-json/" to avoid confusion
 			// with WordPress REST API endpoints.
 			if href, _ := s.Attr("href"); strings.Contains(href, "/wp-json/") {
 				return
 			}
-			feedFormat = parser.FormatJSON
+			declaredFormat = parser.FormatJSON
 		default:
 			return
 		}
@@ -182,10 +185,38 @@ func (f *subscriptionFinder) findSubscriptionsFromWebPage(websiteURL string, doc
 			title = absoluteURL
 		}
 
+		// Without a request builder the finder runs in offline/DOM-only mode
+		// (unit tests): preserve the declared candidate without probing it.
+		if f.requestBuilder == nil {
+			subscriptions = append(subscriptions, &subscription{
+				Type:  declaredFormat,
+				Title: title,
+				URL:   absoluteURL,
+			})
+			return
+		}
+
+		// Validate the candidate response before listing it. A soft 404 HTML
+		// page, a login page or a truncated document is skipped here; the loop
+		// continues with the remaining links so one bad candidate cannot hide
+		// another real feed on the same page.
+		result, valid := f.validateFeedCandidate(absoluteURL)
+		if !valid {
+			return
+		}
+
+		if validatedURLs[result.URL] {
+			return
+		}
+		validatedURLs[result.URL] = true
+
+		// Trust the content-detected format over the declared MIME type: a real
+		// feed served with a wrong Content-Type or a mislabeled <link> is still
+		// offered with its actual format.
 		subscriptions = append(subscriptions, &subscription{
-			Type:  feedFormat,
+			Type:  result.Format,
 			Title: title,
-			URL:   absoluteURL,
+			URL:   result.URL,
 		})
 	})
 
@@ -219,6 +250,7 @@ func (f *subscriptionFinder) findSubscriptionsFromWellKnownURLs(websiteURL strin
 	}
 
 	var subscriptions Subscriptions
+	validatedURLs := make(map[string]bool)
 	for _, baseURL := range baseURLs {
 		for _, known := range knownURLs {
 			fullURL, err := urllib.ResolveToAbsoluteURL(baseURL, known.path)
@@ -226,36 +258,42 @@ func (f *subscriptionFinder) findSubscriptionsFromWellKnownURLs(websiteURL strin
 				continue
 			}
 
-			// Some websites redirects unknown URLs to the home page.
-			// As result, the list of known URLs is returned to the subscription list.
-			// We don't want the user to choose between invalid feed URLs.
-			//
-			// Probe each known URL on its own builder so disabling redirects
-			// here doesn't leak into the finder's other requests.
-			requestBuilder := f.requestBuilder.Clone().WithoutRedirects()
-
-			responseHandler := fetcher.NewResponseHandler(requestBuilder.ExecuteRequest(fullURL))
-			localizedError := responseHandler.LocalizedError()
-			responseHandler.Close()
-
-			// Do not add redirections to the possible list of subscriptions to avoid confusion.
-			if responseHandler.IsRedirect() {
-				slog.Debug("Ignore URL redirection during feed discovery", slog.String("fullURL", fullURL))
+			// Without a request builder the finder runs in offline/DOM-only mode
+			// (unit tests): keep the historical behavior and list every known URL.
+			if f.requestBuilder == nil {
+				subscriptions = append(subscriptions, &subscription{
+					Type:  known.format,
+					Title: fullURL,
+					URL:   fullURL,
+				})
 				continue
 			}
 
-			if localizedError != nil {
-				slog.Debug("Ignore invalid feed URL during feed discovery",
+			// Probe each known URL and verify the response is actually a feed.
+			// Some websites answer unknown URLs with a soft 404 HTML page (HTTP
+			// 200) or redirect them to the home page; content validation rejects
+			// those responses, while a redirect to a genuine feed is followed
+			// and kept under its final address. Failures only drop this candidate
+			// so the remaining known URLs are still checked.
+			result, valid := f.validateFeedCandidate(fullURL)
+			if !valid {
+				slog.Debug("Ignore invalid well-known feed URL during feed discovery",
 					slog.String("fullURL", fullURL),
-					slog.Any("error", localizedError.Error()),
 				)
 				continue
 			}
 
+			if validatedURLs[result.URL] {
+				continue
+			}
+			validatedURLs[result.URL] = true
+
 			subscriptions = append(subscriptions, &subscription{
-				Type:  known.format,
-				Title: fullURL,
-				URL:   fullURL,
+				// Use the format detected from the response body instead of the
+				// format assumed by the path table.
+				Type:  result.Format,
+				Title: result.URL,
+				URL:   result.URL,
 			})
 		}
 	}
