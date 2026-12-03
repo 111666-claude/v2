@@ -300,6 +300,8 @@
     "form.integration.ntfy_icon_url": "Ntfy Icon URL (opcional)",
     "form.integration.ntfy_internal_links": "Usar links internos ao clicar (opcional)",
     "form.integration.ntfy_password": "Ntfy Password (opcional)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "Tópico do Ntfy (padrão se não definido na fonte)",
     "form.integration.ntfy_url": "URL do Ntfy (opcional, padrão ntfy.sh)",
     "form.integration.ntfy_username": "Usuário do Ntfy (opcional)",

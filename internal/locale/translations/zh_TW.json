@@ -297,6 +297,8 @@
     "form.integration.ntfy_icon_url": "Ntfy Icon 網址 (選填)",
     "form.integration.ntfy_internal_links": "點選時使用內部連結 (選填)",
     "form.integration.ntfy_password": "Ntfy 密碼 (選填)",
+    "form.integration.ntfy_summary_enabled": "將視窗內的新文章按訂閱彙總為一則摘要通知",
+    "form.integration.ntfy_summary_window": "摘要視窗時長（分鐘，1–1440）",
     "form.integration.ntfy_topic": "Ntfy topic (飼料若無設定，則使用預設值)",
     "form.integration.ntfy_url": "Ntfy 網址 (選填，預設為 ntfy.sh)",
     "form.integration.ntfy_username": "Ntfy 使用者名稱 (選填)",

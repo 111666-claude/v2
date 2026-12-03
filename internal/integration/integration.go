@@ -558,30 +558,43 @@ func PushEntries(feed *model.Feed, entries model.Entries, userIntegrations *mode
 	}
 
 	if userIntegrations.NtfyEnabled && feed.NtfyEnabled {
-		ntfyTopic := feed.NtfyTopic
-		if ntfyTopic == "" {
-			ntfyTopic = userIntegrations.NtfyTopic
-		}
-		slog.Debug("Sending new entries to Ntfy",
-			slog.Int64("user_id", userIntegrations.UserID),
-			slog.Int("nb_entries", len(entries)),
-			slog.Int64("feed_id", feed.ID),
-			slog.String("topic", ntfyTopic),
-		)
+		if userIntegrations.NtfySummaryEnabled {
+			// User-level summary window: accumulate the new articles of all
+			// Ntfy-enabled subscriptions into one aggregated notification per
+			// window instead of sending one message per article.
+			slog.Debug("Buffering new entries into Ntfy summary window",
+				slog.Int64("user_id", userIntegrations.UserID),
+				slog.Int("nb_entries", len(entries)),
+				slog.Int64("feed_id", feed.ID),
+				slog.Int("summary_window_minutes", userIntegrations.NtfySummaryWindowMinutes),
+			)
+			ntfy.AddUserSummaryEntries(userIntegrations, feed, entries)
+		} else {
+			ntfyTopic := feed.NtfyTopic
+			if ntfyTopic == "" {
+				ntfyTopic = userIntegrations.NtfyTopic
+			}
+			slog.Debug("Sending new entries to Ntfy",
+				slog.Int64("user_id", userIntegrations.UserID),
+				slog.Int("nb_entries", len(entries)),
+				slog.Int64("feed_id", feed.ID),
+				slog.String("topic", ntfyTopic),
+			)
 
-		client := ntfy.NewClient(
-			userIntegrations.NtfyURL,
-			ntfyTopic,
-			userIntegrations.NtfyAPIToken,
-			userIntegrations.NtfyUsername,
-			userIntegrations.NtfyPassword,
-			userIntegrations.NtfyIconURL,
-			userIntegrations.NtfyInternalLinks,
-			feed.NtfyPriority,
-		)
+			client := ntfy.NewClient(
+				userIntegrations.NtfyURL,
+				ntfyTopic,
+				userIntegrations.NtfyAPIToken,
+				userIntegrations.NtfyUsername,
+				userIntegrations.NtfyPassword,
+				userIntegrations.NtfyIconURL,
+				userIntegrations.NtfyInternalLinks,
+				feed.NtfyPriority,
+			)
 
-		if err := client.SendMessages(feed, entries); err != nil {
-			slog.Warn("Unable to send new entries to Ntfy", slog.Any("error", err))
+			if err := client.SendMessages(feed, entries); err != nil {
+				slog.Warn("Unable to send new entries to Ntfy", slog.Any("error", err))
+			}
 		}
 	}
 

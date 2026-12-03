@@ -1617,4 +1617,15 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Optional user-level Ntfy summary window: when enabled, new articles
+		// from all Ntfy-enabled subscriptions are aggregated into a single
+		// notification per window instead of one message per article.
+		_, err = tx.Exec(`
+			ALTER TABLE integrations
+				ADD COLUMN ntfy_summary_enabled bool NOT NULL DEFAULT false,
+				ADD COLUMN ntfy_summary_window_minutes integer NOT NULL DEFAULT 0;
+		`)
+		return err
+	},
 }

@@ -300,6 +300,8 @@
     "form.integration.ntfy_icon_url": "Ntfy Icon URL (optioneel)",
     "form.integration.ntfy_internal_links": "Gebruik interne links bij klikken (optioneel)",
     "form.integration.ntfy_password": "Ntfy wachtwoord (optioneel)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "Ntfy topic (standaard gebruikt als deze niet is ingesteld in feed)",
     "form.integration.ntfy_url": "Ntfy URL (optioneel, standaard is ntfy.sh)",
     "form.integration.ntfy_username": "Ntfy gebruikersnaam (optioneel)",

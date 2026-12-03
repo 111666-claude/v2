@@ -303,6 +303,8 @@
     "form.integration.ntfy_icon_url": "URL іконки ntfy (необов’язково)",
     "form.integration.ntfy_internal_links": "Використовувати внутрішні посилання при натисканні (необов’язково)",
     "form.integration.ntfy_password": "Пароль ntfy (необов’язково)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "Ntfy topic (default if not set in feed)",
     "form.integration.ntfy_url": "URL ntfy (необов’язково, за замовчуванням ntfy.sh)",
     "form.integration.ntfy_username": "Ім’я користувача ntfy (необов’язково)",

@@ -133,6 +133,8 @@ func (h *handler) showIntegrationPage(w http.ResponseWriter, r *http.Request) {
 		NtfyPassword:                     integration.NtfyPassword,
 		NtfyIconURL:                      integration.NtfyIconURL,
 		NtfyInternalLinks:                integration.NtfyInternalLinks,
+		NtfySummaryEnabled:               integration.NtfySummaryEnabled,
+		NtfySummaryWindowMinutes:         integration.NtfySummaryWindowMinutes,
 		CuboxEnabled:                     integration.CuboxEnabled,
 		CuboxAPILink:                     integration.CuboxAPILink,
 		DiscordEnabled:                   integration.DiscordEnabled,

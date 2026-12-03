@@ -5,11 +5,13 @@ package ntfy // import "miniflux.app/v2/internal/integration/ntfy"
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"miniflux.app/v2/internal/config"
@@ -61,11 +63,8 @@ func (c *Client) SendMessages(feed *model.Feed, entries model.Entries) error {
 		}
 
 		if c.ntfyInternalLinks {
-			url, err := url.Parse(config.Opts.BaseURL())
-			if err != nil {
-				slog.Error("Unable to parse base URL", slog.Any("error", err))
-			} else {
-				ntfyMessage.Click = fmt.Sprintf("%s%s%d", url, "/unread/entry/", entry.ID)
+			if internalURL := c.internalEntryURL(entry.ID); internalURL != "" {
+				ntfyMessage.Click = internalURL
 			}
 		}
 
@@ -85,13 +84,76 @@ func (c *Client) SendMessages(feed *model.Feed, entries model.Entries) error {
 	return nil
 }
 
+// SendSummary sends the aggregated user-level summary as a single Ntfy
+// notification. The body is rendered as Markdown with one openable reading
+// link per article, grouped by subscription.
+func (c *Client) SendSummary(ctx context.Context, summary *Summary) error {
+	title, message := RenderSummary(summary, c.summaryEntryLink)
+
+	ntfyMessage := &ntfyMessage{
+		Topic:    c.ntfyTopic,
+		Message:  message,
+		Title:    title,
+		Priority: summary.Priority,
+		Icon:     c.ntfyIconURL,
+		Markdown: true,
+	}
+
+	// A summary covers several articles; the notification tap target points
+	// at the user's unread list when internal links are enabled.
+	if c.ntfyInternalLinks {
+		if baseURL, err := url.Parse(config.Opts.BaseURL()); err == nil {
+			ntfyMessage.Click = strings.TrimRight(baseURL.String(), "/") + "/unread"
+		} else {
+			slog.Error("Unable to parse base URL", slog.Any("error", err))
+		}
+	}
+
+	if ntfyMessage.Priority == 0 {
+		ntfyMessage.Priority = c.ntfyPriority
+	}
+
+	slog.Debug("Sending Ntfy summary",
+		slog.String("url", urllib.RedactedURL(c.ntfyURL)),
+		slog.String("topic", c.ntfyTopic),
+		slog.Int("articles", summary.Total()),
+		slog.Int("subscriptions", len(summary.Groups)),
+		slog.Int("priority", ntfyMessage.Priority),
+	)
+
+	return c.makeRequestWithContext(ctx, ntfyMessage)
+}
+
+// summaryEntryLink resolves the link used for one article inside a summary
+// body, honoring the internal-links setting.
+func (c *Client) summaryEntryLink(entry SummaryEntry) string {
+	if !c.ntfyInternalLinks || entry.EntryID == 0 {
+		return entry.URL
+	}
+	return c.internalEntryURL(entry.EntryID)
+}
+
+// internalEntryURL returns the Miniflux-internal URL that opens an entry.
+func (c *Client) internalEntryURL(entryID int64) string {
+	baseURL, err := url.Parse(config.Opts.BaseURL())
+	if err != nil {
+		slog.Error("Unable to parse base URL", slog.Any("error", err))
+		return ""
+	}
+	return strings.TrimRight(baseURL.String(), "/") + fmt.Sprintf("/unread/entry/%d", entryID)
+}
+
 func (c *Client) makeRequest(payload any) error {
+	return c.makeRequestWithContext(context.Background(), payload)
+}
+
+func (c *Client) makeRequestWithContext(ctx context.Context, payload any) error {
 	requestBody, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("ntfy: unable to encode request body: %v", err)
 	}
 
-	request, err := http.NewRequest(http.MethodPost, c.ntfyURL, bytes.NewReader(requestBody))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.ntfyURL, bytes.NewReader(requestBody))
 	if err != nil {
 		return fmt.Errorf("ntfy: unable to create request: %v", err)
 	}
@@ -132,6 +194,7 @@ type ntfyMessage struct {
 	Priority int          `json:"priority,omitempty"`
 	Icon     string       `json:"icon,omitempty"` // https://docs.ntfy.sh/publish/#icons
 	Click    string       `json:"click,omitempty"`
+	Markdown bool         `json:"markdown,omitempty"` // https://docs.ntfy.sh/publish/#markdown-formatting
 	Actions  []ntfyAction `json:"actions,omitempty"`
 }
 

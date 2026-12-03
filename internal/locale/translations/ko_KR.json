@@ -297,6 +297,8 @@
     "form.integration.ntfy_icon_url": "ntfy 아이콘 URL(선택 사항)",
     "form.integration.ntfy_internal_links": "클릭 시 내부 링크 사용(선택 사항)",
     "form.integration.ntfy_password": "ntfy 비밀번호(선택 사항)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "ntfy 토픽(피드에 설정되어 있지 않으면 기본값)",
     "form.integration.ntfy_url": "ntfy URL(선택 사항, 기본값 ntfy.sh)",
     "form.integration.ntfy_username": "ntfy 사용자명(선택 사항)",

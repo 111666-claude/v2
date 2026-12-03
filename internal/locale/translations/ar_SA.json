@@ -312,6 +312,8 @@
     "form.integration.ntfy_icon_url": "رابط أيقونة Ntfy (اختياري)",
     "form.integration.ntfy_internal_links": "استخدام روابط داخلية عند النقر (اختياري)",
     "form.integration.ntfy_password": "كلمة مرور Ntfy (اختياري)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "موضوع Ntfy (يستخدم الافتراضي إذا لم يُحدد في المصدر)",
     "form.integration.ntfy_url": "رابط Ntfy (اختياري، الافتراضي هو ntfy.sh)",
     "form.integration.ntfy_username": "اسم مستخدم Ntfy (اختياري)",

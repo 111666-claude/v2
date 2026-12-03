@@ -240,7 +240,9 @@ func (s *Storage) Integration(userID int64) (*model.Integration, error) {
 			gotify_enabled,
 			gotify_url,
 			gotify_token,
-			gotify_priority
+			gotify_priority,
+			ntfy_summary_enabled,
+			ntfy_summary_window_minutes
 		FROM
 			integrations
 		WHERE
@@ -374,6 +376,8 @@ func (s *Storage) Integration(userID int64) (*model.Integration, error) {
 		&integration.GotifyURL,
 		&integration.GotifyToken,
 		&integration.GotifyPriority,
+		&integration.NtfySummaryEnabled,
+		&integration.NtfySummaryWindowMinutes,
 	)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -515,9 +519,11 @@ func (s *Storage) UpdateIntegration(integration *model.Integration) error {
 			gotify_enabled=$122,
 			gotify_url=$123,
 			gotify_token=$124,
-			gotify_priority=$125
+			gotify_priority=$125,
+			ntfy_summary_enabled=$126,
+			ntfy_summary_window_minutes=$127
 		WHERE
-			user_id=$126
+			user_id=$128
 	`
 	_, err := s.db.Exec(
 		query,
@@ -646,6 +652,8 @@ func (s *Storage) UpdateIntegration(integration *model.Integration) error {
 		integration.GotifyURL,
 		integration.GotifyToken,
 		integration.GotifyPriority,
+		integration.NtfySummaryEnabled,
+		integration.NtfySummaryWindowMinutes,
 		integration.UserID,
 	)
 

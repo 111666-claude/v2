@@ -297,6 +297,8 @@
     "form.integration.ntfy_icon_url": "URL biểu tượng Ntfy (không bắt buộc)",
     "form.integration.ntfy_internal_links": "Dùng liên kết nội bộ khi nhấp (không bắt buộc)",
     "form.integration.ntfy_password": "Mật khẩu Ntfy (không bắt buộc)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "Chủ đề Ntfy (mặc định, dùng khi nguồn tin không đặt chủ đề riêng)",
     "form.integration.ntfy_url": "URL Ntfy (không bắt buộc, mặc định là ntfy.sh)",
     "form.integration.ntfy_username": "Tên người dùng Ntfy (không bắt buộc)",

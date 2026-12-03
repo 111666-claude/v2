@@ -115,6 +115,8 @@ type Integration struct {
 	NtfyPassword                     string
 	NtfyIconURL                      string
 	NtfyInternalLinks                bool
+	NtfySummaryEnabled               bool
+	NtfySummaryWindowMinutes         int
 	CuboxEnabled                     bool
 	CuboxAPILink                     string
 	DiscordEnabled                   bool

@@ -303,6 +303,8 @@
     "form.integration.ntfy_icon_url": "Icon URL Ntfy (opțional)",
     "form.integration.ntfy_internal_links": "Utilizează legături interne la clic (opțional)",
     "form.integration.ntfy_password": "Parolă Ntfy (opțional)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "Topic Ntfy",
     "form.integration.ntfy_url": "URL Ntfy (opțional, predefinit este ntfy.sh)",
     "form.integration.ntfy_username": "Utilizator Ntfy (opțional)",

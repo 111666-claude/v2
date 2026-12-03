@@ -297,6 +297,8 @@
     "form.integration.ntfy_icon_url": "ntfy アイコン URL（任意）",
     "form.integration.ntfy_internal_links": "クリック時に内部リンクを使用（任意）",
     "form.integration.ntfy_password": "ntfy パスワード（任意）",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "ntfy トピック（フィードで未設定なら既定値）",
     "form.integration.ntfy_url": "ntfy URL（任意、既定 ntfy.sh）",
     "form.integration.ntfy_username": "ntfy ユーザー名（任意）",

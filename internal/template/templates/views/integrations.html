@@ -388,6 +388,13 @@
                 <input type="checkbox" name="ntfy_internal_links" value="1" {{ if .form.NtfyInternalLinks }}checked{{ end }}> {{ t "form.integration.ntfy_internal_links" }}
             </label>
 
+            <label>
+                <input type="checkbox" name="ntfy_summary_enabled" value="1" {{ if .form.NtfySummaryEnabled }}checked{{ end }}> {{ t "form.integration.ntfy_summary_enabled" }}
+            </label>
+
+            <label for="form-ntfy-summary-window">{{ t "form.integration.ntfy_summary_window" }}</label>
+            <input type="number" name="ntfy_summary_window_minutes" id="form-ntfy-summary-window" value="{{ if .form.NtfySummaryWindowMinutes }}{{ .form.NtfySummaryWindowMinutes }}{{ else }}15{{ end }}" min="1" max="1440" step="1" inputmode="numeric">
+
             <div class="buttons">
                 <button type="submit" class="button button-primary" data-label-loading="{{ t "form.submit.saving" }}">{{ t "action.update" }}</button>
             </div>

@@ -300,6 +300,8 @@
     "form.integration.ntfy_icon_url": "Ntfy Icon URL (optativo)",
     "form.integration.ntfy_internal_links": "Usar ligazóns internas ao premer (optativo)",
     "form.integration.ntfy_password": "Contrasinal Ntfy (optativo)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "Tema en Ntfy (úsase por defecto se non o establece a canle)",
     "form.integration.ntfy_url": "Ntfy URL (optativo, predeterminado ntfy.sh)",
     "form.integration.ntfy_username": "Contrasinal Ntfy (optativo)",

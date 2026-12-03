@@ -122,6 +122,8 @@ type IntegrationForm struct {
 	NtfyPassword                     string
 	NtfyIconURL                      string
 	NtfyInternalLinks                bool
+	NtfySummaryEnabled               bool
+	NtfySummaryWindowMinutes         int
 	CuboxEnabled                     bool
 	CuboxAPILink                     string
 	DiscordEnabled                   bool
@@ -248,6 +250,8 @@ func (i IntegrationForm) Merge(integration *model.Integration) {
 	integration.NtfyPassword = i.NtfyPassword
 	integration.NtfyIconURL = i.NtfyIconURL
 	integration.NtfyInternalLinks = i.NtfyInternalLinks
+	integration.NtfySummaryEnabled = i.NtfySummaryEnabled
+	integration.NtfySummaryWindowMinutes = i.NtfySummaryWindowMinutes
 	integration.CuboxEnabled = i.CuboxEnabled
 	integration.CuboxAPILink = i.CuboxAPILink
 	integration.DiscordEnabled = i.DiscordEnabled
@@ -390,6 +394,8 @@ func NewIntegrationForm(r *http.Request) *IntegrationForm {
 		NtfyPassword:                     r.FormValue("ntfy_password"),
 		NtfyIconURL:                      r.FormValue("ntfy_icon_url"),
 		NtfyInternalLinks:                r.FormValue("ntfy_internal_links") == "1",
+		NtfySummaryEnabled:               r.FormValue("ntfy_summary_enabled") == "1",
+		NtfySummaryWindowMinutes:         optionalIntField(r.FormValue("ntfy_summary_window_minutes")),
 		CuboxEnabled:                     r.FormValue("cubox_enabled") == "1",
 		CuboxAPILink:                     r.FormValue("cubox_api_link"),
 		DiscordEnabled:                   r.FormValue("discord_enabled") == "1",
@@ -423,4 +429,17 @@ func optionalInt64Field(formValue string) *int64 {
 	}
 	value, _ := strconv.ParseInt(formValue, 10, 64)
 	return &value
+}
+
+// optionalIntField parses an integer form value, returning 0 for empty or
+// invalid input.
+func optionalIntField(formValue string) int {
+	if formValue == "" {
+		return 0
+	}
+	value, err := strconv.Atoi(formValue)
+	if err != nil {
+		return 0
+	}
+	return value
 }

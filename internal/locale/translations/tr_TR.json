@@ -300,6 +300,8 @@
     "form.integration.ntfy_icon_url": "Ntfy ikon URL'si (isteğe bağlı)",
     "form.integration.ntfy_internal_links": "Tıklamada dahili bağlantıları kullan (isteğe bağlı)",
     "form.integration.ntfy_password": "Ntfy parolası (isteğe bağlı)",
+    "form.integration.ntfy_summary_enabled": "Group new entries into one summary notification (user-level window)",
+    "form.integration.ntfy_summary_window": "Summary window length in minutes (1–1440)",
     "form.integration.ntfy_topic": "Ntfy konusu (beslemede yoksa varsayılan kullanılır)",
     "form.integration.ntfy_url": "Ntfy URL'si (isteğe bağlı, varsayılan ntfy.sh)",
     "form.integration.ntfy_username": "Ntfy kullanıcı adı (isteğe bağlı)",
