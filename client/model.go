@@ -264,6 +264,7 @@ type Entry struct {
 	Date        time.Time  `json:"published_at"`
 	ChangedAt   time.Time  `json:"changed_at"`
 	CreatedAt   time.Time  `json:"created_at"`
+	ReadAt      *time.Time `json:"read_at"`
 	Feed        *Feed      `json:"feed,omitempty"`
 	Hash        string     `json:"hash"`
 	URL         string     `json:"url"`
@@ -333,6 +334,8 @@ type Filter struct {
 	PublishedAfter  int64
 	ChangedBefore   int64
 	ChangedAfter    int64
+	ReadBefore      int64
+	ReadAfter       int64
 	BeforeEntryID   int64
 	AfterEntryID    int64
 	Search          string
@@ -370,6 +373,8 @@ type EntryIDsFilter struct {
 	PublishedAfter  int64
 	ChangedBefore   int64
 	ChangedAfter    int64
+	ReadBefore      int64
+	ReadAfter       int64
 	BeforeEntryID   int64
 	AfterEntryID    int64
 	Search          string

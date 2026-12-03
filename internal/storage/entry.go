@@ -23,6 +23,22 @@ var ErrEntryTombstoned = errors.New("store: entry is tombstoned")
 // ErrEntryNotFound is returned when the entry does not exist or belongs to another user.
 var ErrEntryNotFound = errors.New(`store: entry not found`)
 
+// readAtOnStatusChange returns the SQL fragment that keeps read_at aligned
+// with an entry status update: an unread -> read transition stamps the
+// server time, a transition back to unread clears it, and any other update
+// (including re-marking an already read entry as read) leaves the value
+// untouched. statusParamIndex is the placeholder carrying the new status.
+// Every comparison casts to entry_status: comparing the parameter against
+// text literals would make PostgreSQL infer the parameter type as text,
+// which cannot be assigned back to the enum status column.
+func readAtOnStatusChange(statusParamIndex int) string {
+	return fmt.Sprintf(`read_at = CASE
+			WHEN status <> $%[1]d::entry_status AND $%[1]d::entry_status = 'read' THEN now()
+			WHEN $%[1]d::entry_status = 'unread' THEN NULL
+			ELSE read_at
+		END`, statusParamIndex)
+}
+
 // CountAllEntries returns the number of entries for each status in the database.
 func (s *Storage) CountAllEntries() (map[string]int64, error) {
 	rows, err := s.db.Query(`SELECT status, count(*) FROM entries GROUP BY status`)
@@ -417,8 +433,9 @@ func (s *Storage) SetEntriesStatus(userID int64, entryIDs []int64, status string
 		UPDATE
 			entries
 		SET
-			status=$1,
-			changed_at=now()
+			status=$1::entry_status,
+			changed_at=now(),
+			` + readAtOnStatusChange(1) + `
 		WHERE
 			user_id=$2 AND
 			id=ANY($3)
@@ -436,8 +453,9 @@ func (s *Storage) SetEntriesStatusAndCountVisible(userID int64, entryIDs []int64
 		WITH updated AS (
 			UPDATE entries
 			SET
-				status=$1,
-				changed_at=now()
+				status=$1::entry_status,
+				changed_at=now(),
+				` + readAtOnStatusChange(1) + `
 			WHERE
 				user_id=$2 AND
 				id=ANY($3)
@@ -507,7 +525,7 @@ func (s *Storage) FlushHistory(userID int64) error {
 
 // MarkAllAsRead updates all user entries to the read status.
 func (s *Storage) MarkAllAsRead(userID int64) error {
-	query := `UPDATE entries SET status=$1, changed_at=now() WHERE user_id=$2 AND status=$3`
+	query := `UPDATE entries SET status=$1, changed_at=now(), read_at=now() WHERE user_id=$2 AND status=$3`
 	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread)
 	if err != nil {
 		return fmt.Errorf(`store: unable to mark all entries as read: %v`, err)
@@ -529,7 +547,8 @@ func (s *Storage) MarkAllAsReadBeforeDate(userID int64, before time.Time) error 
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=now(),
+			read_at=now()
 		WHERE
 			user_id=$2 AND status=$3 AND published_at < $4
 	`
@@ -555,7 +574,8 @@ func (s *Storage) MarkGloballyVisibleFeedsAsRead(userID int64) error {
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=now(),
+			read_at=now()
 		FROM
 			feeds
 			JOIN categories ON (categories.id = feeds.category_id)
@@ -587,7 +607,8 @@ func (s *Storage) MarkFeedAsRead(userID, feedID int64, before time.Time) error {
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=now(),
+			read_at=now()
 		WHERE
 			user_id=$2 AND feed_id=$3 AND status=$4 AND published_at < $5
 	`
@@ -614,7 +635,8 @@ func (s *Storage) MarkCategoryAsRead(userID, categoryID int64, before time.Time)
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=now(),
+			read_at=now()
 		FROM
 			feeds
 		WHERE

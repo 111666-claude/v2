@@ -34,6 +34,8 @@ type entryFilters struct {
 	publishedAfter  int64
 	changedBefore   int64
 	changedAfter    int64
+	readBefore      int64
+	readAfter       int64
 	search          string
 }
 
@@ -61,6 +63,8 @@ func parseEntryFilters(r *http.Request, feedID, categoryID int64) (entryFilters,
 		publishedAfter:  request.QueryInt64Param(r, "published_after", 0),
 		changedBefore:   request.QueryInt64Param(r, "changed_before", 0),
 		changedAfter:    request.QueryInt64Param(r, "changed_after", 0),
+		readBefore:      request.QueryInt64Param(r, "read_before", 0),
+		readAfter:       request.QueryInt64Param(r, "read_after", 0),
 		search:          request.QueryStringParam(r, "search", ""),
 	}
 
@@ -80,6 +84,8 @@ func parseEntryFilters(r *http.Request, feedID, categoryID int64) (entryFilters,
 		{"published_after", filters.publishedAfter},
 		{"changed_before", filters.changedBefore},
 		{"changed_after", filters.changedAfter},
+		{"read_before", filters.readBefore},
+		{"read_after", filters.readAfter},
 	} {
 		if timestamp.value >= maxEntryFilterTimestamp {
 			return entryFilters{}, fmt.Errorf("invalid %s parameter, timestamp is out of range", timestamp.name)
@@ -149,6 +155,12 @@ func (filters entryFilters) apply(builder *storage.EntryQueryBuilder) {
 	if filters.changedAfter > 0 {
 		builder.AfterChangedDate(time.Unix(filters.changedAfter, 0))
 	}
+	if filters.readBefore > 0 {
+		builder.BeforeReadDate(time.Unix(filters.readBefore, 0))
+	}
+	if filters.readAfter > 0 {
+		builder.AfterReadDate(time.Unix(filters.readAfter, 0))
+	}
 
 	builder.WithSearchQuery(filters.search)
 }
@@ -190,6 +202,7 @@ func validateEntryIDsFilters(r *http.Request) error {
 	for _, name := range []string{
 		"feed_id", "category_id", "before_entry_id", "after_entry_id",
 		"before", "after", "published_before", "published_after", "changed_before", "changed_after",
+		"read_before", "read_after",
 		"starred", "globally_visible", "order", "direction", "search",
 	} {
 		if len(values[name]) > 1 {
@@ -208,7 +221,7 @@ func validateEntryIDsFilters(r *http.Request) error {
 	}
 
 	// Timestamp range and text encoding checks shared by every entry endpoint are in parseEntryFilters.
-	for _, name := range []string{"before", "after", "published_before", "published_after", "changed_before", "changed_after"} {
+	for _, name := range []string{"before", "after", "published_before", "published_after", "changed_before", "changed_after", "read_before", "read_after"} {
 		if !values.Has(name) {
 			continue
 		}

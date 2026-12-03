@@ -63,23 +63,23 @@ func newEntryQueryAPI(t *testing.T) (http.Handler, *sql.DB) {
 			(15, 1, 30, 'Hidden feed in hidden category', 'https://example.org/15', 'https://example.org', true),
 			(16, 2, 40, 'Other user feed', 'https://example.org/16', 'https://example.org', false);
 		INSERT INTO entries (id, user_id, feed_id, hash, title, url, author, content, status, starred,
-			published_at, created_at, changed_at, document_vectors, tags) VALUES
+			published_at, created_at, changed_at, read_at, document_vectors, tags) VALUES
 			(1, 1, 11, '1', 'Zulu entry', 'https://example.org/1', 'Bravo', 'shared content', 'unread', false,
-				'2025-01-03', '2025-01-02', '2025-01-04', to_tsvector('shared'), ARRAY['one', 'two']),
+				'2025-01-03', '2025-01-02', '2025-01-04', NULL, to_tsvector('shared'), ARRAY['one', 'two']),
 			(2, 1, 12, '2', 'Alpha entry', 'https://example.org/2', 'Charlie', 'shared content', 'read', true,
-				'2025-01-01', '2025-01-03', '2025-01-02', to_tsvector('shared'), ARRAY['one']),
+				'2025-01-01', '2025-01-03', '2025-01-02', '2025-01-05', to_tsvector('shared'), ARRAY['one']),
 			(3, 1, 11, '3', 'Alpha entry', 'https://example.org/3', 'Alpha', 'shared content', 'unread', false,
-				'2025-01-02', '2025-01-01', '2025-01-03', to_tsvector('shared'), ARRAY['one', 'two']),
+				'2025-01-02', '2025-01-01', '2025-01-03', NULL, to_tsvector('shared'), ARRAY['one', 'two']),
 			(4, 1, 13, '4', 'Hidden feed entry', 'https://example.org/4', '', '', 'unread', true,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
+				'2025-01-01', '2025-01-01', '2025-01-01', NULL, to_tsvector('hidden'), ARRAY[]::text[]),
 			(5, 1, 14, '5', 'Hidden category entry', 'https://example.org/5', '', '', 'read', false,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
+				'2025-01-01', '2025-01-01', '2025-01-01', '2025-01-06', to_tsvector('hidden'), ARRAY[]::text[]),
 			(6, 1, 15, '6', 'Both hidden entry', 'https://example.org/6', '', '', 'unread', false,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
+				'2025-01-01', '2025-01-01', '2025-01-01', NULL, to_tsvector('hidden'), ARRAY[]::text[]),
 			(7, 2, 16, '7', 'Other user entry', 'https://example.org/7', '', '', 'unread', true,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('shared'), ARRAY['one', 'two']),
+				'2025-01-01', '2025-01-01', '2025-01-01', NULL, to_tsvector('shared'), ARRAY['one', 'two']),
 			(8, 1, 11, '8', 'Alpha entry', 'https://example.org/8', 'Alpha', 'shared content', 'unread', false,
-				'2025-01-02', '2025-01-01', '2025-01-03', to_tsvector('shared'), ARRAY['one', 'two']);
+				'2025-01-02', '2025-01-01', '2025-01-03', NULL, to_tsvector('shared'), ARRAY['one', 'two']);
 	`)
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +197,16 @@ func TestEntryQueryAPIFilters(t *testing.T) {
 		{"both lower aliases apply", "after=1735689600&published_after=1735776000", []int64{1}},
 		{"publication interval", "published_after=1735689600&published_before=1735862400", []int64{3, 8}},
 		{"changed interval", "changed_after=1735776000&changed_before=1735948800", []int64{3, 8}},
-		{"zero time filters stay inactive", "before=0&after=0&published_before=0&published_after=0&changed_before=0&changed_after=0", all},
+		// read_at stamps: entry 2 = 2025-01-05, entry 5 = 2025-01-06; every
+		// other entry has NULL read_at and must never match a read-time range.
+		{"read before excludes never-read entries", "read_before=1736208000", []int64{2, 5}},
+		{"read after excludes never-read entries", "read_after=1735862400", []int64{2, 5}},
+		{"read interval is exclusive", "read_after=1736035200&read_before=1736208000", []int64{5}},
+		{"read interval without matches", "read_after=1736208000", nil},
+		{"read filters combine with status", "status=read&read_after=1735862400", []int64{2, 5}},
+		{"unread entries never match read filters", "status=unread&read_after=0", []int64{1, 3, 4, 6, 8}},
+		{"zero read filters stay inactive", "read_before=0&read_after=0", all},
+		{"zero time filters stay inactive", "before=0&after=0&published_before=0&published_after=0&changed_before=0&changed_after=0&read_before=0&read_after=0", all},
 		{"search", "search=shared", []int64{1, 2, 3, 8}},
 		{"search hidden", "search=hidden", []int64{4, 5, 6}},
 		{"empty search", "search=", all},
@@ -237,6 +246,8 @@ func TestEntryQueryAPISorting(t *testing.T) {
 	api, _ := newEntryQueryAPI(t)
 	visible := []int64{1, 2, 3, 8}
 	// Ordinal values describe the fixed fixture, independently of either SQL query.
+	// read_at is asserted separately because NULLS LAST cannot be expressed by
+	// the comparator below, which negates the whole ordering for DESC.
 	keys := map[string][]int{
 		"id":             {1, 2, 3, 8},
 		"status":         {0, 1, 0, 0},
@@ -274,6 +285,45 @@ func TestEntryQueryAPISorting(t *testing.T) {
 					checkEntryQueryAPIs(t, api, query, want, len(want))
 				})
 			}
+		}
+	}
+
+	// read_at is nullable: only entry 2 carries a stamp among the visible
+	// entries. NULLS LAST applies in every direction (the query requests it
+	// explicitly), so stamped entries always come first; within each group
+	// the search ranking expression (if any) and the id tiebreak follow the
+	// requested direction.
+	readAtKey := map[int64]int{1: 2, 2: 1, 3: 2, 8: 2}
+	publishedKey := map[int64]int{1: 3, 2: 1, 3: 2, 8: 2}
+	for _, direction := range []string{"asc", "desc"} {
+		for _, search := range []string{"", "shared"} {
+			t.Run("read_at/"+direction+"/search="+search, func(t *testing.T) {
+				want := slices.Clone(visible)
+				slices.SortStableFunc(want, func(leftID, rightID int64) int {
+					// Group ordering is fixed: stamped (1) before NULL (2),
+					// mirroring NULLS LAST without being reversed for DESC.
+					if result := cmp.Compare(readAtKey[leftID], readAtKey[rightID]); result != 0 {
+						return result
+					}
+					// The search rank expression is appended before the id
+					// tiebreak and is itself direction-independent.
+					if search != "" {
+						if rank := cmp.Compare(publishedKey[rightID], publishedKey[leftID]); rank != 0 {
+							return rank
+						}
+					}
+					tiebreak := cmp.Compare(leftID, rightID)
+					if direction == "desc" {
+						tiebreak = -tiebreak
+					}
+					return tiebreak
+				})
+				query := url.Values{
+					"order": {"read_at"}, "direction": {direction},
+					"search": {search}, "globally_visible": {"true"},
+				}.Encode()
+				checkEntryQueryAPIs(t, api, query, want, len(want))
+			})
 		}
 	}
 }
@@ -378,13 +428,14 @@ func TestEntryQueryAPIRejectsInvalidParametersAfterAuthentication(t *testing.T) 
 	for _, name := range []string{
 		"feed_id", "category_id", "before_entry_id", "after_entry_id",
 		"before", "after", "published_before", "published_after", "changed_before", "changed_after",
+		"read_before", "read_after",
 	} {
 		for _, value := range []string{"", "invalid", "-1", "1.5", "9223372036854775808"} {
 			queries = append(queries, url.Values{name: {value}}.Encode())
 		}
 		queries = append(queries, url.Values{name: {"1", "2"}}.Encode())
 	}
-	for _, name := range []string{"before", "after", "published_before", "published_after", "changed_before", "changed_after"} {
+	for _, name := range []string{"before", "after", "published_before", "published_after", "changed_before", "changed_after", "read_before", "read_after"} {
 		queries = append(queries, name+"=9223372036854775807")
 	}
 	for _, name := range []string{"order", "direction", "starred", "globally_visible", "search"} {
@@ -410,7 +461,7 @@ func TestEntryQueryAPIRejectsInvalidParametersAfterAuthentication(t *testing.T) 
 
 	// PostgreSQL rejects these values, so every entry endpoint must reject them before querying.
 	queries = []string{"search=%00", "search=%ff", "tags=%00", "tags=%ff"}
-	for _, name := range []string{"before", "after", "published_before", "published_after", "changed_before", "changed_after"} {
+	for _, name := range []string{"before", "after", "published_before", "published_after", "changed_before", "changed_after", "read_before", "read_after"} {
 		queries = append(queries, name+"=9223372036854775807", name+"="+strconv.FormatInt(maxEntryFilterTimestamp, 10))
 	}
 	for _, path := range []string{"/v1/entries", "/v1/feeds/11/entries", "/v1/categories/10/entries"} {

@@ -1443,6 +1443,16 @@ func TestEntryIDsFilterSerialization(t *testing.T) {
 			query:  "?changed_after=2147483653",
 		},
 		{
+			name:   "read_before",
+			filter: &EntryIDsFilter{ReadBefore: 2147483654},
+			query:  "?read_before=2147483654",
+		},
+		{
+			name:   "read_after",
+			filter: &EntryIDsFilter{ReadAfter: 2147483655},
+			query:  "?read_after=2147483655",
+		},
+		{
 			name:   "before_entry_id",
 			filter: &EntryIDsFilter{BeforeEntryID: 4294967299},
 			query:  "?before_entry_id=4294967299",
@@ -1533,6 +1543,16 @@ func TestEntryIDsFilterSerialization(t *testing.T) {
 			query:  "?changed_after=-8",
 		},
 		{
+			name:   "negative_read_before",
+			filter: &EntryIDsFilter{ReadBefore: -9},
+			query:  "?read_before=-9",
+		},
+		{
+			name:   "negative_read_after",
+			filter: &EntryIDsFilter{ReadAfter: -10},
+			query:  "?read_after=-10",
+		},
+		{
 			name:   "negative_before_entry_id",
 			filter: &EntryIDsFilter{BeforeEntryID: -9},
 			query:  "?before_entry_id=-9",
@@ -1600,6 +1620,8 @@ func TestEntryIDsWithAllFilters(t *testing.T) {
 		PublishedAfter:  1710000000,
 		ChangedBefore:   1780000000,
 		ChangedAfter:    1720000000,
+		ReadBefore:      1770000000,
+		ReadAfter:       1730000000,
 		BeforeEntryID:   100,
 		AfterEntryID:    10,
 		Search:          `go & "rss"`,
@@ -1613,6 +1635,7 @@ func TestEntryIDsWithAllFilters(t *testing.T) {
 		"&changed_after=1720000000&changed_before=1780000000&direction=asc" +
 		"&feed_id=42&globally_visible=false&limit=2&offset=5&order=published_at" +
 		"&published_after=1710000000&published_before=1790000000" +
+		"&read_after=1730000000&read_before=1770000000" +
 		"&search=go+%26+%22rss%22&starred=false&status=unread&status=read" +
 		"&tags=go&tags=release+notes"
 	client := NewClientWithOptions(

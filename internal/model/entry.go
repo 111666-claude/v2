@@ -24,6 +24,12 @@ const MaxEntryLimit = 1000
 const MaxEntryIDsLimit = 10000
 
 // Entry represents a feed item in the system.
+//
+// ReadAt records the server time of the last unread -> read transition. It
+// is nil for unread entries and for entries last read before the read_at
+// column existed: marking an entry unread clears it, and reading it again
+// sets a new value. Unlike ChangedAt, title edits, starring and share
+// operations do not touch ReadAt.
 type Entry struct {
 	ID          int64         `json:"id"`
 	UserID      int64         `json:"user_id"`
@@ -37,6 +43,7 @@ type Entry struct {
 	Date        time.Time     `json:"published_at"`
 	CreatedAt   time.Time     `json:"created_at"`
 	ChangedAt   time.Time     `json:"changed_at"`
+	ReadAt      *time.Time    `json:"read_at"`
 	Content     string        `json:"content"`
 	Author      string        `json:"author"`
 	ShareCode   string        `json:"share_code"`

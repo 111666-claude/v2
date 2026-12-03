@@ -962,6 +962,8 @@ func buildEntryIDsFilterQueryString(path string, filter *EntryIDsFilter) string 
 		{"published_after", filter.PublishedAfter},
 		{"changed_before", filter.ChangedBefore},
 		{"changed_after", filter.ChangedAfter},
+		{"read_before", filter.ReadBefore},
+		{"read_after", filter.ReadAfter},
 		{"before_entry_id", filter.BeforeEntryID},
 		{"after_entry_id", filter.AfterEntryID},
 	} {
@@ -1348,6 +1350,14 @@ func buildFilterQueryString(path string, filter *Filter) string {
 
 		if filter.ChangedBefore > 0 {
 			values.Set("changed_before", strconv.FormatInt(filter.ChangedBefore, 10))
+		}
+
+		if filter.ReadAfter > 0 {
+			values.Set("read_after", strconv.FormatInt(filter.ReadAfter, 10))
+		}
+
+		if filter.ReadBefore > 0 {
+			values.Set("read_before", strconv.FormatInt(filter.ReadBefore, 10))
 		}
 
 		if filter.AfterEntryID > 0 {

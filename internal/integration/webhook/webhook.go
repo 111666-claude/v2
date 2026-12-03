@@ -44,6 +44,7 @@ func (c *Client) SendSaveEntryWebhookEvent(entry *model.Entry) error {
 			Date:        entry.Date,
 			CreatedAt:   entry.CreatedAt,
 			ChangedAt:   entry.ChangedAt,
+			ReadAt:      entry.ReadAt,
 			Content:     entry.Content,
 			Author:      entry.Author,
 			ShareCode:   entry.ShareCode,
@@ -84,6 +85,7 @@ func (c *Client) SendNewEntriesWebhookEvent(feed *model.Feed, entries model.Entr
 			Date:        entry.Date,
 			CreatedAt:   entry.CreatedAt,
 			ChangedAt:   entry.ChangedAt,
+			ReadAt:      entry.ReadAt,
 			Content:     entry.Content,
 			Author:      entry.Author,
 			ShareCode:   entry.ShareCode,
@@ -166,6 +168,7 @@ type WebhookEntry struct {
 	Date        time.Time           `json:"published_at"`
 	CreatedAt   time.Time           `json:"created_at"`
 	ChangedAt   time.Time           `json:"changed_at"`
+	ReadAt      *time.Time          `json:"read_at"`
 	Content     string              `json:"content"`
 	Author      string              `json:"author"`
 	ShareCode   string              `json:"share_code"`

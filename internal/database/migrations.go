@@ -1617,4 +1617,20 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// read_at records when an entry last transitioned from unread to
+		// read. Unlike changed_at, it is not touched by title edits,
+		// starring or share operations, so it answers "what did I actually
+		// read?". The column stays nullable on purpose: the moment a legacy
+		// entry was read is not reconstructable, and backfilling it from
+		// changed_at would fabricate a reading time. Marking an entry
+		// unread again clears it, and reading it again sets a new value.
+		_, err = tx.Exec(`
+			ALTER TABLE entries ADD COLUMN read_at timestamp with time zone;
+
+			CREATE INDEX entries_user_status_read_published_idx
+				ON entries (user_id, status, read_at, published_at);
+		`)
+		return err
+	},
 }

@@ -102,6 +102,22 @@ func (e *EntryQueryBuilder) AfterPublishedDate(date time.Time) *EntryQueryBuilde
 	return e
 }
 
+// BeforeReadDate adds a condition < read_at. Entries never read have a NULL
+// read_at and never match the comparison.
+func (e *EntryQueryBuilder) BeforeReadDate(date time.Time) *EntryQueryBuilder {
+	e.conditions = append(e.conditions, "e.read_at < $"+strconv.Itoa(len(e.args)+1))
+	e.args = append(e.args, date)
+	return e
+}
+
+// AfterReadDate adds a condition > read_at. Entries never read have a NULL
+// read_at and never match the comparison.
+func (e *EntryQueryBuilder) AfterReadDate(date time.Time) *EntryQueryBuilder {
+	e.conditions = append(e.conditions, "e.read_at > $"+strconv.Itoa(len(e.args)+1))
+	e.args = append(e.args, date)
+	return e
+}
+
 // BeforeEntryID adds a condition < entryID.
 func (e *EntryQueryBuilder) BeforeEntryID(entryID int64) *EntryQueryBuilder {
 	if entryID != 0 {
@@ -333,6 +349,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			e.reading_time,
 			e.created_at,
 			e.changed_at,
+			e.read_at,
 			e.tags,
 			e.language,
 			f.title as feed_title,
@@ -405,6 +422,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			&entry.ReadingTime,
 			&entry.CreatedAt,
 			&entry.ChangedAt,
+			&entry.ReadAt,
 			pq.Array(&entry.Tags),
 			&entry.Language,
 			&entry.Feed.Title,
@@ -450,6 +468,10 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 		entry.Date = timezone.Convert(tz, entry.Date)
 		entry.CreatedAt = timezone.Convert(tz, entry.CreatedAt)
 		entry.ChangedAt = timezone.Convert(tz, entry.ChangedAt)
+		if entry.ReadAt != nil {
+			readAt := timezone.Convert(tz, *entry.ReadAt)
+			entry.ReadAt = &readAt
+		}
 		entry.Feed.CheckedAt = timezone.Convert(tz, entry.Feed.CheckedAt)
 
 		entry.Feed.ID = entry.FeedID
@@ -556,7 +578,7 @@ func (e *EntryQueryBuilder) buildSorting(entryIDsOnly bool) (string, error) {
 		if entryIDsOnly {
 			// ID-only queries cannot rely on the SELECT aliases used by GetEntries.
 			switch sorting.column {
-			case "id", "status", "changed_at", "published_at", "created_at", "title", "author":
+			case "id", "status", "changed_at", "read_at", "published_at", "created_at", "title", "author":
 				column = `"e".` + column
 			case "category_title":
 				column = `"c"."title"`
@@ -566,7 +588,14 @@ func (e *EntryQueryBuilder) buildSorting(entryIDsOnly bool) (string, error) {
 				return "", fmt.Errorf("store: invalid entry ID sorting column: %q", sorting.column)
 			}
 		}
-		sortExpressions = append(sortExpressions, column+" "+sorting.direction)
+		expression := column + " " + sorting.direction
+		// read_at is the only nullable sort column: keep entries that were
+		// never read at the end regardless of direction instead of relying
+		// on PostgreSQL's direction-dependent default NULL ordering.
+		if sorting.column == "read_at" {
+			expression += " NULLS LAST"
+		}
+		sortExpressions = append(sortExpressions, expression)
 	}
 
 	var parts string

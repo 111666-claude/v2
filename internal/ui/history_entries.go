@@ -23,8 +23,9 @@ func (h *handler) showHistoryPage(w http.ResponseWriter, r *http.Request) {
 
 	entries, count, err := h.store.NewEntryQueryBuilder(user.ID).
 		WithStatuses(model.EntryStatusRead).
-		WithSorting("changed_at", "DESC").
+		WithSorting("read_at", "DESC").
 		WithSorting("published_at", "DESC").
+		WithSorting("id", "DESC").
 		WithoutContent().
 		WithOffset(offset).
 		WithLimit(user.EntriesPerPage).

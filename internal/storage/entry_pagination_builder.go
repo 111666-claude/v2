@@ -142,24 +142,31 @@ func (e *entryPaginationBuilder) Entries() (*model.Entry, *model.Entry, error) {
 }
 
 func (e *entryPaginationBuilder) getPrevNextID(tx *sql.Tx) (prevID int64, nextID int64, err error) {
+	// read_at is nullable: keep never-read entries at the end so the window
+	// ordering matches the entry query builder's read_at NULLS LAST rule.
+	nullsOrder := ""
+	if e.order == `"read_at"` {
+		nullsOrder = " NULLS LAST"
+	}
+	orderClause := "e." + e.order + " asc" + nullsOrder
 	cte := `
 		WITH entry_pagination AS (
 			SELECT
 				e.id,
-				lag(e.id) over (order by e.%[1]s asc, e.created_at asc, e.id desc) as prev_id,
-				lead(e.id) over (order by e.%[1]s asc, e.created_at asc, e.id desc) as next_id
+				lag(e.id) over (order by ` + orderClause + `, e.created_at asc, e.id desc) as prev_id,
+				lead(e.id) over (order by ` + orderClause + `, e.created_at asc, e.id desc) as next_id
 			FROM entries AS e
 			JOIN feeds AS f ON f.id=e.feed_id
 			JOIN categories c ON c.id = f.category_id
-			WHERE %[2]s
-			ORDER BY e.%[1]s asc, e.created_at asc, e.id desc
+			WHERE %[1]s
+			ORDER BY ` + orderClause + `, e.created_at asc, e.id desc
 		)
-		SELECT prev_id, next_id FROM entry_pagination AS ep WHERE %[3]s;
+		SELECT prev_id, next_id FROM entry_pagination AS ep WHERE %[2]s;
 	`
 
 	subCondition := strings.Join(e.conditions, " AND ")
 	finalCondition := "ep.id = $" + strconv.Itoa(len(e.args)+1)
-	query := fmt.Sprintf(cte, e.order, subCondition, finalCondition)
+	query := fmt.Sprintf(cte, subCondition, finalCondition)
 	e.args = append(e.args, e.entryID)
 
 	var pID, nID sql.NullInt64
