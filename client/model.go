@@ -260,26 +260,27 @@ type Feeds []*Feed
 
 // Entry represents a subscription item in the system.
 type Entry struct {
-	ID          int64      `json:"id"`
-	Date        time.Time  `json:"published_at"`
-	ChangedAt   time.Time  `json:"changed_at"`
-	CreatedAt   time.Time  `json:"created_at"`
-	Feed        *Feed      `json:"feed,omitempty"`
-	Hash        string     `json:"hash"`
-	URL         string     `json:"url"`
-	CommentsURL string     `json:"comments_url"`
-	Title       string     `json:"title"`
-	Status      string     `json:"status"`
-	Content     string     `json:"content"`
-	Language    string     `json:"language"`
-	Author      string     `json:"author"`
-	ShareCode   string     `json:"share_code"`
-	Enclosures  Enclosures `json:"enclosures,omitempty"`
-	Tags        []string   `json:"tags"`
-	ReadingTime int        `json:"reading_time"`
-	UserID      int64      `json:"user_id"`
-	FeedID      int64      `json:"feed_id"`
-	Starred     bool       `json:"starred"`
+	ID               int64      `json:"id"`
+	Date             time.Time  `json:"published_at"`
+	ChangedAt        time.Time  `json:"changed_at"`
+	ContentChangedAt time.Time  `json:"content_changed_at"`
+	CreatedAt        time.Time  `json:"created_at"`
+	Feed             *Feed      `json:"feed,omitempty"`
+	Hash             string     `json:"hash"`
+	URL              string     `json:"url"`
+	CommentsURL      string     `json:"comments_url"`
+	Title            string     `json:"title"`
+	Status           string     `json:"status"`
+	Content          string     `json:"content"`
+	Language         string     `json:"language"`
+	Author           string     `json:"author"`
+	ShareCode        string     `json:"share_code"`
+	Enclosures       Enclosures `json:"enclosures,omitempty"`
+	Tags             []string   `json:"tags"`
+	ReadingTime      int        `json:"reading_time"`
+	UserID           int64      `json:"user_id"`
+	FeedID           int64      `json:"feed_id"`
+	Starred          bool       `json:"starred"`
 }
 
 // EntryModificationRequest represents a request to modify an entry.
@@ -333,14 +334,29 @@ type Filter struct {
 	PublishedAfter  int64
 	ChangedBefore   int64
 	ChangedAfter    int64
-	BeforeEntryID   int64
-	AfterEntryID    int64
-	Search          string
-	CategoryID      int64
-	FeedID          int64
-	Statuses        []string
-	Tags            []string
-	GloballyVisible bool
+	// ContentChangedBefore / ContentChangedAfter filter on the content
+	// version timestamp, which only advances on upstream title, content or
+	// enclosure changes. They are second-precision Unix timestamps.
+	ContentChangedBefore int64
+	ContentChangedAfter  int64
+	// ContentChangedBeforeNanos / ContentChangedAfterNanos are
+	// nanosecond-precision forms of the same boundaries. Use them instead of
+	// the second fields when two content versions may land in the same
+	// second. Setting both forms of one boundary is rejected by the server.
+	ContentChangedBeforeNanos int64
+	ContentChangedAfterNanos  int64
+	// ContentChangedAfterEntryID is the tiebreak of the keyset sync cursor.
+	// Pair it with ContentChangedAfter (or its nanosecond form) when paging
+	// over several entries that share the same content version timestamp.
+	ContentChangedAfterEntryID int64
+	BeforeEntryID              int64
+	AfterEntryID               int64
+	Search                     string
+	CategoryID                 int64
+	FeedID                     int64
+	Statuses                   []string
+	Tags                       []string
+	GloballyVisible            bool
 }
 
 // EntryResultSet represents the response when fetching entries.
@@ -370,9 +386,22 @@ type EntryIDsFilter struct {
 	PublishedAfter  int64
 	ChangedBefore   int64
 	ChangedAfter    int64
-	BeforeEntryID   int64
-	AfterEntryID    int64
-	Search          string
+	// ContentChangedBefore / ContentChangedAfter filter on the content
+	// version timestamp, which only advances on upstream title, content or
+	// enclosure changes. They are second-precision Unix timestamps.
+	ContentChangedBefore int64
+	ContentChangedAfter  int64
+	// ContentChangedBeforeNanos / ContentChangedAfterNanos are
+	// nanosecond-precision forms of the same boundaries.
+	ContentChangedBeforeNanos int64
+	ContentChangedAfterNanos  int64
+	// ContentChangedAfterEntryID is the tiebreak of the keyset sync cursor.
+	// Pair it with ContentChangedAfter (or its nanosecond form) when paging
+	// over several entries that share the same content version timestamp.
+	ContentChangedAfterEntryID int64
+	BeforeEntryID              int64
+	AfterEntryID               int64
+	Search                     string
 	// Statuses takes precedence over Status when non-empty.
 	Statuses []string
 	Tags     []string

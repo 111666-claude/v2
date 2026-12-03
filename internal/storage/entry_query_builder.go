@@ -88,6 +88,40 @@ func (e *EntryQueryBuilder) AfterChangedDate(date time.Time) *EntryQueryBuilder 
 	return e
 }
 
+// BeforeContentChangedDate adds a condition < content_changed_at.
+func (e *EntryQueryBuilder) BeforeContentChangedDate(date time.Time) *EntryQueryBuilder {
+	e.conditions = append(e.conditions, "e.content_changed_at < $"+strconv.Itoa(len(e.args)+1))
+	e.args = append(e.args, date)
+	return e
+}
+
+// AfterContentChangedDate adds a condition > content_changed_at.
+func (e *EntryQueryBuilder) AfterContentChangedDate(date time.Time) *EntryQueryBuilder {
+	e.conditions = append(e.conditions, "e.content_changed_at > $"+strconv.Itoa(len(e.args)+1))
+	e.args = append(e.args, date)
+	return e
+}
+
+// AfterContentChangedCursor implements the keyset sync cursor: it keeps rows
+// strictly after (at, entryID) in ascending order. The comparison keeps the
+// full timestamp precision instead of truncating to seconds, so two content
+// versions produced within the same second are still distinguishable, while
+// entries sharing one version timestamp are ordered and tie-broken by ID.
+// Paging through several articles that got the same version timestamp then
+// neither skips nor repeats a row.
+func (e *EntryQueryBuilder) AfterContentChangedCursor(at time.Time, entryID int64) *EntryQueryBuilder {
+	if entryID <= 0 {
+		return e.AfterContentChangedDate(at)
+	}
+
+	timestampArg := len(e.args) + 1
+	entryIDArg := len(e.args) + 2
+	e.conditions = append(e.conditions,
+		fmt.Sprintf("(e.content_changed_at, e.id) > ($%d, $%d)", timestampArg, entryIDArg))
+	e.args = append(e.args, at, entryID)
+	return e
+}
+
 // BeforePublishedDate adds a condition < published_at
 func (e *EntryQueryBuilder) BeforePublishedDate(date time.Time) *EntryQueryBuilder {
 	e.conditions = append(e.conditions, "e.published_at < $"+strconv.Itoa(len(e.args)+1))
@@ -333,6 +367,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			e.reading_time,
 			e.created_at,
 			e.changed_at,
+			e.content_changed_at,
 			e.tags,
 			e.language,
 			f.title as feed_title,
@@ -405,6 +440,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			&entry.ReadingTime,
 			&entry.CreatedAt,
 			&entry.ChangedAt,
+			&entry.ContentChangedAt,
 			pq.Array(&entry.Tags),
 			&entry.Language,
 			&entry.Feed.Title,
@@ -450,6 +486,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 		entry.Date = timezone.Convert(tz, entry.Date)
 		entry.CreatedAt = timezone.Convert(tz, entry.CreatedAt)
 		entry.ChangedAt = timezone.Convert(tz, entry.ChangedAt)
+		entry.ContentChangedAt = timezone.Convert(tz, entry.ContentChangedAt)
 		entry.Feed.CheckedAt = timezone.Convert(tz, entry.Feed.CheckedAt)
 
 		entry.Feed.ID = entry.FeedID
@@ -556,7 +593,7 @@ func (e *EntryQueryBuilder) buildSorting(entryIDsOnly bool) (string, error) {
 		if entryIDsOnly {
 			// ID-only queries cannot rely on the SELECT aliases used by GetEntries.
 			switch sorting.column {
-			case "id", "status", "changed_at", "published_at", "created_at", "title", "author":
+			case "id", "status", "changed_at", "content_changed_at", "published_at", "created_at", "title", "author":
 				column = `"e".` + column
 			case "category_title":
 				column = `"c"."title"`

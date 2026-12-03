@@ -34,7 +34,19 @@ type entryFilters struct {
 	publishedAfter  int64
 	changedBefore   int64
 	changedAfter    int64
-	search          string
+	contentBefore   int64
+	contentAfter    int64
+	// contentAfterNanos is the nanosecond-precision form of contentAfter.
+	// Clients that need to distinguish content versions produced within the
+	// same second pass the full Unix nanosecond timestamp instead of seconds.
+	contentAfterNanos int64
+	// contentBeforeNanos is the nanosecond-precision form of contentBefore.
+	contentBeforeNanos int64
+	// contentAfterEntryID is the tiebreak part of the keyset sync cursor: it
+	// pairs with contentAfter so several entries sharing one version
+	// timestamp can be paged through without gaps or duplicates.
+	contentAfterEntryID int64
+	search              string
 }
 
 // parseEntryFilters reads the entry filters shared by the entry endpoints.
@@ -48,20 +60,25 @@ func parseEntryFilters(r *http.Request, feedID, categoryID int64) (entryFilters,
 	}
 
 	filters := entryFilters{
-		feedID:          feedID,
-		categoryID:      categoryID,
-		statuses:        request.QueryStringParamList(r, "status"),
-		tags:            request.QueryStringParamList(r, "tags"),
-		globallyVisible: request.HasQueryParam(r, "globally_visible") && request.QueryBoolParam(r, "globally_visible", true),
-		beforeEntryID:   request.QueryInt64Param(r, "before_entry_id", 0),
-		afterEntryID:    request.QueryInt64Param(r, "after_entry_id", 0),
-		before:          request.QueryInt64Param(r, "before", 0),
-		after:           request.QueryInt64Param(r, "after", 0),
-		publishedBefore: request.QueryInt64Param(r, "published_before", 0),
-		publishedAfter:  request.QueryInt64Param(r, "published_after", 0),
-		changedBefore:   request.QueryInt64Param(r, "changed_before", 0),
-		changedAfter:    request.QueryInt64Param(r, "changed_after", 0),
-		search:          request.QueryStringParam(r, "search", ""),
+		feedID:              feedID,
+		categoryID:          categoryID,
+		statuses:            request.QueryStringParamList(r, "status"),
+		tags:                request.QueryStringParamList(r, "tags"),
+		globallyVisible:     request.HasQueryParam(r, "globally_visible") && request.QueryBoolParam(r, "globally_visible", true),
+		beforeEntryID:       request.QueryInt64Param(r, "before_entry_id", 0),
+		afterEntryID:        request.QueryInt64Param(r, "after_entry_id", 0),
+		before:              request.QueryInt64Param(r, "before", 0),
+		after:               request.QueryInt64Param(r, "after", 0),
+		publishedBefore:     request.QueryInt64Param(r, "published_before", 0),
+		publishedAfter:      request.QueryInt64Param(r, "published_after", 0),
+		changedBefore:       request.QueryInt64Param(r, "changed_before", 0),
+		changedAfter:        request.QueryInt64Param(r, "changed_after", 0),
+		contentBefore:       request.QueryInt64Param(r, "content_changed_before", 0),
+		contentAfter:        request.QueryInt64Param(r, "content_changed_after", 0),
+		contentAfterNanos:   request.QueryInt64Param(r, "content_changed_after_nanos", 0),
+		contentBeforeNanos:  request.QueryInt64Param(r, "content_changed_before_nanos", 0),
+		contentAfterEntryID: request.QueryInt64Param(r, "content_changed_after_entry_id", 0),
+		search:              request.QueryStringParam(r, "search", ""),
 	}
 
 	for _, status := range filters.statuses {
@@ -80,10 +97,27 @@ func parseEntryFilters(r *http.Request, feedID, categoryID int64) (entryFilters,
 		{"published_after", filters.publishedAfter},
 		{"changed_before", filters.changedBefore},
 		{"changed_after", filters.changedAfter},
+		{"content_changed_before", filters.contentBefore},
+		{"content_changed_after", filters.contentAfter},
 	} {
 		if timestamp.value >= maxEntryFilterTimestamp {
 			return entryFilters{}, fmt.Errorf("invalid %s parameter, timestamp is out of range", timestamp.name)
 		}
+	}
+
+	// Nanosecond and second forms of the same boundary are mutually exclusive.
+	if filters.contentAfterNanos > 0 && filters.contentAfter > 0 {
+		return entryFilters{}, errors.New("invalid content_changed_after parameter, use either the second or nanosecond form, not both")
+	}
+	if filters.contentBeforeNanos > 0 && filters.contentBefore > 0 {
+		return entryFilters{}, errors.New("invalid content_changed_before parameter, use either the second or nanosecond form, not both")
+	}
+	// A nanosecond Unix timestamp stored in int64 cannot exceed PostgreSQL's
+	// finite timestamptz range (int64 nanos only reach year 2262), and
+	// QueryInt64Param already rejects negative and unparsable values.
+
+	if filters.contentAfterEntryID > 0 && filters.contentAfter == 0 && filters.contentAfterNanos == 0 {
+		return entryFilters{}, errors.New("invalid content_changed_after_entry_id parameter, it requires content_changed_after or content_changed_after_nanos")
 	}
 
 	if err := validateEntryFilterText("search", filters.search); err != nil {
@@ -149,6 +183,16 @@ func (filters entryFilters) apply(builder *storage.EntryQueryBuilder) {
 	if filters.changedAfter > 0 {
 		builder.AfterChangedDate(time.Unix(filters.changedAfter, 0))
 	}
+	if filters.contentBeforeNanos > 0 {
+		builder.BeforeContentChangedDate(time.Unix(0, filters.contentBeforeNanos).UTC())
+	} else if filters.contentBefore > 0 {
+		builder.BeforeContentChangedDate(time.Unix(filters.contentBefore, 0))
+	}
+	if filters.contentAfterNanos > 0 {
+		builder.AfterContentChangedCursor(time.Unix(0, filters.contentAfterNanos).UTC(), filters.contentAfterEntryID)
+	} else if filters.contentAfter > 0 {
+		builder.AfterContentChangedCursor(time.Unix(filters.contentAfter, 0), filters.contentAfterEntryID)
+	}
 
 	builder.WithSearchQuery(filters.search)
 }
@@ -190,6 +234,9 @@ func validateEntryIDsFilters(r *http.Request) error {
 	for _, name := range []string{
 		"feed_id", "category_id", "before_entry_id", "after_entry_id",
 		"before", "after", "published_before", "published_after", "changed_before", "changed_after",
+		"content_changed_before", "content_changed_after",
+		"content_changed_before_nanos", "content_changed_after_nanos",
+		"content_changed_after_entry_id",
 		"starred", "globally_visible", "order", "direction", "search",
 	} {
 		if len(values[name]) > 1 {
@@ -197,7 +244,7 @@ func validateEntryIDsFilters(r *http.Request) error {
 		}
 	}
 
-	for _, name := range []string{"feed_id", "category_id", "before_entry_id", "after_entry_id"} {
+	for _, name := range []string{"feed_id", "category_id", "before_entry_id", "after_entry_id", "content_changed_after_entry_id"} {
 		if !values.Has(name) {
 			continue
 		}
@@ -208,7 +255,11 @@ func validateEntryIDsFilters(r *http.Request) error {
 	}
 
 	// Timestamp range and text encoding checks shared by every entry endpoint are in parseEntryFilters.
-	for _, name := range []string{"before", "after", "published_before", "published_after", "changed_before", "changed_after"} {
+	for _, name := range []string{
+		"before", "after", "published_before", "published_after", "changed_before", "changed_after",
+		"content_changed_before", "content_changed_after",
+		"content_changed_before_nanos", "content_changed_after_nanos",
+	} {
 		if !values.Has(name) {
 			continue
 		}

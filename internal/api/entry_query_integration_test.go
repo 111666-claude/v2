@@ -63,23 +63,23 @@ func newEntryQueryAPI(t *testing.T) (http.Handler, *sql.DB) {
 			(15, 1, 30, 'Hidden feed in hidden category', 'https://example.org/15', 'https://example.org', true),
 			(16, 2, 40, 'Other user feed', 'https://example.org/16', 'https://example.org', false);
 		INSERT INTO entries (id, user_id, feed_id, hash, title, url, author, content, status, starred,
-			published_at, created_at, changed_at, document_vectors, tags) VALUES
+			published_at, created_at, changed_at, content_changed_at, document_vectors, tags) VALUES
 			(1, 1, 11, '1', 'Zulu entry', 'https://example.org/1', 'Bravo', 'shared content', 'unread', false,
-				'2025-01-03', '2025-01-02', '2025-01-04', to_tsvector('shared'), ARRAY['one', 'two']),
+				'2025-01-03', '2025-01-02', '2025-01-04', '2025-01-04', to_tsvector('shared'), ARRAY['one', 'two']),
 			(2, 1, 12, '2', 'Alpha entry', 'https://example.org/2', 'Charlie', 'shared content', 'read', true,
-				'2025-01-01', '2025-01-03', '2025-01-02', to_tsvector('shared'), ARRAY['one']),
+				'2025-01-01', '2025-01-03', '2025-01-02', '2025-01-02', to_tsvector('shared'), ARRAY['one']),
 			(3, 1, 11, '3', 'Alpha entry', 'https://example.org/3', 'Alpha', 'shared content', 'unread', false,
-				'2025-01-02', '2025-01-01', '2025-01-03', to_tsvector('shared'), ARRAY['one', 'two']),
+				'2025-01-02', '2025-01-01', '2025-01-03', '2025-01-03', to_tsvector('shared'), ARRAY['one', 'two']),
 			(4, 1, 13, '4', 'Hidden feed entry', 'https://example.org/4', '', '', 'unread', true,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
+				'2025-01-01', '2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
 			(5, 1, 14, '5', 'Hidden category entry', 'https://example.org/5', '', '', 'read', false,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
+				'2025-01-01', '2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
 			(6, 1, 15, '6', 'Both hidden entry', 'https://example.org/6', '', '', 'unread', false,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
+				'2025-01-01', '2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('hidden'), ARRAY[]::text[]),
 			(7, 2, 16, '7', 'Other user entry', 'https://example.org/7', '', '', 'unread', true,
-				'2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('shared'), ARRAY['one', 'two']),
+				'2025-01-01', '2025-01-01', '2025-01-01', '2025-01-01', to_tsvector('shared'), ARRAY['one', 'two']),
 			(8, 1, 11, '8', 'Alpha entry', 'https://example.org/8', 'Alpha', 'shared content', 'unread', false,
-				'2025-01-02', '2025-01-01', '2025-01-03', to_tsvector('shared'), ARRAY['one', 'two']);
+				'2025-01-02', '2025-01-01', '2025-01-03', '2025-01-03', to_tsvector('shared'), ARRAY['one', 'two']);
 	`)
 	if err != nil {
 		t.Fatal(err)
@@ -309,10 +309,10 @@ func TestEntryQueryAPIStablePagination(t *testing.T) {
 	api, db := newEntryQueryAPI(t)
 	const count, pageSize = 120, 25
 	if _, err := db.Exec(`DELETE FROM entries;
-		INSERT INTO entries (id, user_id, feed_id, hash, title, url, author, content, status, published_at, created_at, changed_at, document_vectors)
+		INSERT INTO entries (id, user_id, feed_id, hash, title, url, author, content, status, published_at, created_at, changed_at, content_changed_at, document_vectors)
 		SELECT id, 1, 11, id::text, 'Shared pagination title', 'https://example.org/' || id, '', '',
 			'unread', '2025-01-02'::timestamptz, '2025-01-02'::timestamptz, '2025-01-02'::timestamptz,
-			to_tsvector('pagination') FROM generate_series(1, 120) id;`); err != nil {
+			'2025-01-02'::timestamptz, to_tsvector('pagination') FROM generate_series(1, 120) id;`); err != nil {
 		t.Fatal(err)
 	}
 

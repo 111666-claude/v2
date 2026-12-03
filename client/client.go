@@ -962,6 +962,11 @@ func buildEntryIDsFilterQueryString(path string, filter *EntryIDsFilter) string 
 		{"published_after", filter.PublishedAfter},
 		{"changed_before", filter.ChangedBefore},
 		{"changed_after", filter.ChangedAfter},
+		{"content_changed_before", filter.ContentChangedBefore},
+		{"content_changed_after", filter.ContentChangedAfter},
+		{"content_changed_before_nanos", filter.ContentChangedBeforeNanos},
+		{"content_changed_after_nanos", filter.ContentChangedAfterNanos},
+		{"content_changed_after_entry_id", filter.ContentChangedAfterEntryID},
 		{"before_entry_id", filter.BeforeEntryID},
 		{"after_entry_id", filter.AfterEntryID},
 	} {
@@ -1348,6 +1353,26 @@ func buildFilterQueryString(path string, filter *Filter) string {
 
 		if filter.ChangedBefore > 0 {
 			values.Set("changed_before", strconv.FormatInt(filter.ChangedBefore, 10))
+		}
+
+		if filter.ContentChangedBefore > 0 {
+			values.Set("content_changed_before", strconv.FormatInt(filter.ContentChangedBefore, 10))
+		}
+
+		if filter.ContentChangedAfter > 0 {
+			values.Set("content_changed_after", strconv.FormatInt(filter.ContentChangedAfter, 10))
+		}
+
+		if filter.ContentChangedAfterNanos > 0 {
+			values.Set("content_changed_after_nanos", strconv.FormatInt(filter.ContentChangedAfterNanos, 10))
+		}
+
+		if filter.ContentChangedBeforeNanos > 0 {
+			values.Set("content_changed_before_nanos", strconv.FormatInt(filter.ContentChangedBeforeNanos, 10))
+		}
+
+		if filter.ContentChangedAfterEntryID > 0 {
+			values.Set("content_changed_after_entry_id", strconv.FormatInt(filter.ContentChangedAfterEntryID, 10))
 		}
 
 		if filter.AfterEntryID > 0 {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"miniflux.app/v2/internal/crypto"
@@ -51,6 +52,11 @@ func (s *Storage) CountAllEntries() (map[string]int64, error) {
 }
 
 // UpdateEntryTitleAndContent updates entry title and content.
+//
+// These are local edits (a manual API/UI change or a fetch-full-content
+// backfill), not an upstream feed refresh, so the content version clock is
+// intentionally left untouched. content_changed_at only advances through
+// updateEntry when a feed refresh carries an actual upstream difference.
 func (s *Storage) UpdateEntryTitleAndContent(entry *model.Entry) error {
 	truncatedTitle, truncatedContent := truncateTitleAndContentForTSVectorField(entry.Title, entry.Content)
 	query := `
@@ -86,6 +92,9 @@ func (s *Storage) createEntry(tx *sql.Tx, entry *model.Entry) error {
 	// The WHERE NOT EXISTS guard makes the tombstone check atomic with the insert, so a
 	// concurrent archive committing between an earlier existence check and this statement
 	// cannot bring a deleted entry back as unread.
+	//
+	// content_changed_at starts at the transaction time: a freshly ingested
+	// entry is content version one, visible to a first full sync.
 	query := `
 		INSERT INTO entries
 			(
@@ -100,6 +109,7 @@ func (s *Storage) createEntry(tx *sql.Tx, entry *model.Entry) error {
 				feed_id,
 				reading_time,
 				changed_at,
+				content_changed_at,
 				document_vectors,
 				tags,
 				language
@@ -115,7 +125,8 @@ func (s *Storage) createEntry(tx *sql.Tx, entry *model.Entry) error {
 			$8,
 			$9,
 			$10,
-			now(),
+			$15,
+			$15,
 			setweight(to_tsvector($11), 'A') || setweight(to_tsvector($12), 'B'),
 			$13,
 			$14
@@ -123,7 +134,7 @@ func (s *Storage) createEntry(tx *sql.Tx, entry *model.Entry) error {
 			SELECT 1 FROM entry_tombstones WHERE feed_id=$9 AND hash=$2
 		)
 		RETURNING
-			id, status, created_at, changed_at
+			id, status, created_at, changed_at, content_changed_at
 	`
 	err := tx.QueryRow(
 		query,
@@ -141,11 +152,13 @@ func (s *Storage) createEntry(tx *sql.Tx, entry *model.Entry) error {
 		truncatedContent,
 		pq.Array(entry.Tags),
 		entry.Language,
+		currentTime(),
 	).Scan(
 		&entry.ID,
 		&entry.Status,
 		&entry.CreatedAt,
 		&entry.ChangedAt,
+		&entry.ContentChangedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrEntryTombstoned
@@ -166,11 +179,102 @@ func (s *Storage) createEntry(tx *sql.Tx, entry *model.Entry) error {
 	return nil
 }
 
+// entryContentSnapshot is the upstream-provided subset of an entry that makes
+// up its content version: title, body and the set of enclosure URLs.
+type entryContentSnapshot struct {
+	title         string
+	content       string
+	enclosureURLs map[string]bool
+}
+
+// newEntryContentSnapshot builds a normalized snapshot from a parsed feed
+// entry. Empty enclosure URLs are ignored the same way createEnclosure does.
+func newEntryContentSnapshot(entry *model.Entry) entryContentSnapshot {
+	snapshot := entryContentSnapshot{
+		title:         entry.Title,
+		content:       entry.Content,
+		enclosureURLs: make(map[string]bool, len(entry.Enclosures)),
+	}
+
+	for _, enclosure := range entry.Enclosures {
+		if url := strings.TrimSpace(enclosure.URL); url != "" {
+			snapshot.enclosureURLs[url] = true
+		}
+	}
+
+	return snapshot
+}
+
+// getEntryContentSnapshot loads the stored content version of an entry.
+func (s *Storage) getEntryContentSnapshot(tx *sql.Tx, entryID int64) (entryContentSnapshot, error) {
+	snapshot := entryContentSnapshot{enclosureURLs: make(map[string]bool)}
+
+	err := tx.QueryRow(
+		`SELECT title, content FROM entries WHERE id=$1`,
+		entryID,
+	).Scan(&snapshot.title, &snapshot.content)
+	if err != nil {
+		return snapshot, fmt.Errorf(`store: unable to load entry content snapshot #%d: %v`, entryID, err)
+	}
+
+	rows, err := tx.Query(`SELECT url FROM enclosures WHERE entry_id=$1`, entryID)
+	if err != nil {
+		return snapshot, fmt.Errorf(`store: unable to load enclosure snapshot #%d: %v`, entryID, err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var url string
+		if err := rows.Scan(&url); err != nil {
+			return snapshot, fmt.Errorf(`store: unable to scan enclosure snapshot #%d: %v`, entryID, err)
+		}
+		snapshot.enclosureURLs[url] = true
+	}
+
+	if err := rows.Err(); err != nil {
+		return snapshot, fmt.Errorf(`store: unable to iterate enclosure snapshot #%d: %v`, entryID, err)
+	}
+
+	return snapshot, nil
+}
+
+// contentChanged reports whether the upstream title, body or enclosure set
+// differs from what is currently stored.
+func (snapshot entryContentSnapshot) contentChanged(other entryContentSnapshot) bool {
+	if snapshot.title != other.title || snapshot.content != other.content {
+		return true
+	}
+
+	if len(snapshot.enclosureURLs) != len(other.enclosureURLs) {
+		return true
+	}
+
+	for url := range snapshot.enclosureURLs {
+		if !other.enclosureURLs[url] {
+			return true
+		}
+	}
+
+	return false
+}
+
 // updateEntry updates an entry when a feed is refreshed.
 // Note: we do not update the published date because some feeds do not contains any date,
 // it default to time.Now() which could change the order of items on the history page.
+//
+// content_changed_at only advances when upstream title, content or enclosures
+// actually change. A refresh that carries no content difference, and any change
+// limited to non-content metadata, keeps the previous content version.
 func (s *Storage) updateEntry(tx *sql.Tx, entry *model.Entry) error {
 	truncatedTitle, truncatedContent := truncateTitleAndContentForTSVectorField(entry.Title, entry.Content)
+
+	storedSnapshot, err := s.getEntryContentSnapshot(tx, entry.ID)
+	if err != nil {
+		return err
+	}
+	incomingSnapshot := newEntryContentSnapshot(entry)
+	contentChanged := incomingSnapshot.contentChanged(storedSnapshot)
+
 	query := `
 		UPDATE
 			entries
@@ -183,13 +287,14 @@ func (s *Storage) updateEntry(tx *sql.Tx, entry *model.Entry) error {
 			reading_time=$6,
 			document_vectors = setweight(to_tsvector($7), 'A') || setweight(to_tsvector($8), 'B'),
 			tags=$12,
-			language=$13
+			language=$13,
+			content_changed_at = CASE WHEN $14 THEN $15 ELSE content_changed_at END
 		WHERE
 			user_id=$9 AND feed_id=$10 AND hash=$11
 		RETURNING
-			id
+			id, content_changed_at
 	`
-	err := tx.QueryRow(
+	err = tx.QueryRow(
 		query,
 		entry.Title,
 		entry.URL,
@@ -204,7 +309,9 @@ func (s *Storage) updateEntry(tx *sql.Tx, entry *model.Entry) error {
 		entry.Hash,
 		pq.Array(entry.Tags),
 		entry.Language,
-	).Scan(&entry.ID)
+		contentChanged,
+		currentTime(),
+	).Scan(&entry.ID, &entry.ContentChangedAt)
 	if err != nil {
 		return fmt.Errorf(`store: unable to update entry %q: %v`, entry.URL, err)
 	}
@@ -330,7 +437,7 @@ func (s *Storage) RefreshFeedEntries(userID, feedID int64, entries model.Entries
 			return nil, fmt.Errorf(`store: unable to start transaction: %v`, err)
 		}
 
-		entryExists, err := s.entryExists(tx, entry)
+		entryID, err := s.getEntryIDByHash(tx, entry.FeedID, entry.Hash)
 		if err != nil {
 			if rollbackErr := tx.Rollback(); rollbackErr != nil {
 				return nil, fmt.Errorf(`store: unable to rollback transaction: %v (rolled back due to: %v)`, rollbackErr, err)
@@ -338,7 +445,8 @@ func (s *Storage) RefreshFeedEntries(userID, feedID int64, entries model.Entries
 			return nil, err
 		}
 
-		if entryExists {
+		if entryID > 0 {
+			entry.ID = entryID
 			if updateExistingEntries {
 				err = s.updateEntry(tx, entry)
 			}
@@ -418,12 +526,12 @@ func (s *Storage) SetEntriesStatus(userID int64, entryIDs []int64, status string
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=$4
 		WHERE
 			user_id=$2 AND
 			id=ANY($3)
 		`
-	if _, err := s.db.Exec(query, status, userID, pq.Array(entryIDs)); err != nil {
+	if _, err := s.db.Exec(query, status, userID, pq.Array(entryIDs), currentTime()); err != nil {
 		return fmt.Errorf(`store: unable to update entries statuses %v: %v`, entryIDs, err)
 	}
 
@@ -437,7 +545,7 @@ func (s *Storage) SetEntriesStatusAndCountVisible(userID int64, entryIDs []int64
 			UPDATE entries
 			SET
 				status=$1,
-				changed_at=now()
+				changed_at=$4
 			WHERE
 				user_id=$2 AND
 				id=ANY($3)
@@ -450,7 +558,7 @@ func (s *Storage) SetEntriesStatusAndCountVisible(userID int64, entryIDs []int64
 		WHERE NOT f.hide_globally AND NOT c.hide_globally
 	`
 	var visible int
-	if err := s.db.QueryRow(query, status, userID, pq.Array(entryIDs)).Scan(&visible); err != nil {
+	if err := s.db.QueryRow(query, status, userID, pq.Array(entryIDs), currentTime()).Scan(&visible); err != nil {
 		return 0, fmt.Errorf(`store: unable to update entries status %v: %v`, entryIDs, err)
 	}
 	return visible, nil
@@ -458,8 +566,8 @@ func (s *Storage) SetEntriesStatusAndCountVisible(userID int64, entryIDs []int64
 
 // SetEntriesStarredState updates the starred state for the given list of entries.
 func (s *Storage) SetEntriesStarredState(userID int64, entryIDs []int64, starred bool) error {
-	query := `UPDATE entries SET starred=$1, changed_at=now() WHERE user_id=$2 AND id=ANY($3)`
-	if _, err := s.db.Exec(query, starred, userID, pq.Array(entryIDs)); err != nil {
+	query := `UPDATE entries SET starred=$1, changed_at=$4 WHERE user_id=$2 AND id=ANY($3)`
+	if _, err := s.db.Exec(query, starred, userID, pq.Array(entryIDs), currentTime()); err != nil {
 		return fmt.Errorf(`store: unable to update the starred state %v: %v`, entryIDs, err)
 	}
 
@@ -468,8 +576,8 @@ func (s *Storage) SetEntriesStarredState(userID int64, entryIDs []int64, starred
 
 // ToggleStarred toggles entry starred value.
 func (s *Storage) ToggleStarred(userID int64, entryID int64) error {
-	query := `UPDATE entries SET starred = NOT starred, changed_at=now() WHERE user_id=$1 AND id=$2`
-	result, err := s.db.Exec(query, userID, entryID)
+	query := `UPDATE entries SET starred = NOT starred, changed_at=$3 WHERE user_id=$1 AND id=$2`
+	result, err := s.db.Exec(query, userID, entryID, currentTime())
 	if err != nil {
 		return fmt.Errorf(`store: unable to toggle starred flag for entry #%d: %v`, entryID, err)
 	}
@@ -507,8 +615,8 @@ func (s *Storage) FlushHistory(userID int64) error {
 
 // MarkAllAsRead updates all user entries to the read status.
 func (s *Storage) MarkAllAsRead(userID int64) error {
-	query := `UPDATE entries SET status=$1, changed_at=now() WHERE user_id=$2 AND status=$3`
-	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread)
+	query := `UPDATE entries SET status=$1, changed_at=$4 WHERE user_id=$2 AND status=$3`
+	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread, currentTime())
 	if err != nil {
 		return fmt.Errorf(`store: unable to mark all entries as read: %v`, err)
 	}
@@ -529,11 +637,11 @@ func (s *Storage) MarkAllAsReadBeforeDate(userID int64, before time.Time) error 
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=$5
 		WHERE
 			user_id=$2 AND status=$3 AND published_at < $4
 	`
-	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread, before)
+	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread, before, currentTime())
 	if err != nil {
 		return fmt.Errorf(`store: unable to mark all entries as read before %s: %v`, before.Format(time.RFC3339), err)
 	}
@@ -555,7 +663,7 @@ func (s *Storage) MarkGloballyVisibleFeedsAsRead(userID int64) error {
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=$4
 		FROM
 			feeds
 			JOIN categories ON (categories.id = feeds.category_id)
@@ -566,7 +674,7 @@ func (s *Storage) MarkGloballyVisibleFeedsAsRead(userID int64) error {
 			AND feeds.hide_globally IS FALSE
 			AND categories.hide_globally IS FALSE
 	`
-	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread)
+	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread, currentTime())
 	if err != nil {
 		return fmt.Errorf(`store: unable to mark globally visible feeds as read: %v`, err)
 	}
@@ -587,11 +695,11 @@ func (s *Storage) MarkFeedAsRead(userID, feedID int64, before time.Time) error {
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=$6
 		WHERE
 			user_id=$2 AND feed_id=$3 AND status=$4 AND published_at < $5
 	`
-	result, err := s.db.Exec(query, model.EntryStatusRead, userID, feedID, model.EntryStatusUnread, before)
+	result, err := s.db.Exec(query, model.EntryStatusRead, userID, feedID, model.EntryStatusUnread, before, currentTime())
 	if err != nil {
 		return fmt.Errorf(`store: unable to mark feed entries as read: %v`, err)
 	}
@@ -614,7 +722,7 @@ func (s *Storage) MarkCategoryAsRead(userID, categoryID int64, before time.Time)
 			entries
 		SET
 			status=$1,
-			changed_at=now()
+			changed_at=$6
 		FROM
 			feeds
 		WHERE
@@ -628,7 +736,7 @@ func (s *Storage) MarkCategoryAsRead(userID, categoryID int64, before time.Time)
 		AND
 			feeds.category_id=$5
 	`
-	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread, before, categoryID)
+	result, err := s.db.Exec(query, model.EntryStatusRead, userID, model.EntryStatusUnread, before, categoryID, currentTime())
 	if err != nil {
 		return fmt.Errorf(`store: unable to mark category entries as read: %v`, err)
 	}
@@ -652,7 +760,7 @@ func (s *Storage) EntryShareCode(userID int64, entryID int64) (shareCode string,
 			entries
 		SET
 			share_code = CASE WHEN share_code = '' THEN $1 ELSE share_code END,
-			changed_at = CASE WHEN share_code = '' THEN now() ELSE changed_at END
+			changed_at = CASE WHEN share_code = '' THEN $4 ELSE changed_at END
 		WHERE
 			user_id=$2 AND
 			id=$3
@@ -660,7 +768,7 @@ func (s *Storage) EntryShareCode(userID int64, entryID int64) (shareCode string,
 			share_code
 	`
 	newShareCode := crypto.GenerateRandomStringHex(20)
-	err = s.db.QueryRow(query, newShareCode, userID, entryID).Scan(&shareCode)
+	err = s.db.QueryRow(query, newShareCode, userID, entryID, currentTime()).Scan(&shareCode)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrEntryNotFound
 		return
@@ -680,12 +788,12 @@ func (s *Storage) UnshareEntry(userID int64, entryID int64) (err error) {
 			entries
 		SET
 			share_code = '',
-			changed_at = CASE WHEN share_code <> '' THEN now() ELSE changed_at END
+			changed_at = CASE WHEN share_code <> '' THEN $3 ELSE changed_at END
 		WHERE
 			user_id=$1 AND
 			id=$2
 	`
-	result, err := s.db.Exec(query, userID, entryID)
+	result, err := s.db.Exec(query, userID, entryID, currentTime())
 	if err != nil {
 		err = fmt.Errorf(`store: unable to remove share code for entry #%d: %v`, entryID, err)
 		return

@@ -1617,4 +1617,24 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// content_changed_at is the content version clock of an entry: it
+		// only advances when upstream data (title, content or enclosures)
+		// actually changes, unlike changed_at which also moves on status,
+		// starred and share-code updates. Offline readers use it as their
+		// incremental sync cursor. Backfilling with created_at gives every
+		// pre-migration row a finite version so a first full sync does not
+		// miss them.
+		_, err = tx.Exec(`
+			ALTER TABLE entries ADD COLUMN content_changed_at timestamp with time zone;
+			UPDATE entries SET content_changed_at = created_at WHERE content_changed_at IS NULL;
+			ALTER TABLE entries ALTER COLUMN content_changed_at SET NOT NULL;
+
+			-- Covers the keyset sync queries: an equality on user_id followed
+			-- by a range scan and tiebreak on (content_changed_at, id).
+			CREATE INDEX entries_user_content_changed_idx
+				ON entries (user_id, content_changed_at, id);
+		`)
+		return err
+	},
 }

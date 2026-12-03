@@ -1443,6 +1443,31 @@ func TestEntryIDsFilterSerialization(t *testing.T) {
 			query:  "?changed_after=2147483653",
 		},
 		{
+			name:   "content_changed_before",
+			filter: &EntryIDsFilter{ContentChangedBefore: 2147483654},
+			query:  "?content_changed_before=2147483654",
+		},
+		{
+			name:   "content_changed_after",
+			filter: &EntryIDsFilter{ContentChangedAfter: 2147483655},
+			query:  "?content_changed_after=2147483655",
+		},
+		{
+			name:   "content_changed_after_nanos",
+			filter: &EntryIDsFilter{ContentChangedAfterNanos: 2147483655123456789},
+			query:  "?content_changed_after_nanos=2147483655123456789",
+		},
+		{
+			name:   "content_changed_before_nanos",
+			filter: &EntryIDsFilter{ContentChangedBeforeNanos: 2147483656123456789},
+			query:  "?content_changed_before_nanos=2147483656123456789",
+		},
+		{
+			name:   "content_changed_cursor",
+			filter: &EntryIDsFilter{ContentChangedAfter: 2147483655, ContentChangedAfterEntryID: 4294967301},
+			query:  "?content_changed_after=2147483655&content_changed_after_entry_id=4294967301",
+		},
+		{
 			name:   "before_entry_id",
 			filter: &EntryIDsFilter{BeforeEntryID: 4294967299},
 			query:  "?before_entry_id=4294967299",
