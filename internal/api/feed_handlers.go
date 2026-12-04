@@ -61,6 +61,59 @@ func (h *handler) createFeedHandler(w http.ResponseWriter, r *http.Request) {
 	response.JSONCreated(w, r, &feedCreationResponse{FeedID: feed.ID})
 }
 
+// duplicateFeedHandler creates an explicit copy of a feed. Unlike ordinary
+// feed creation, a duplicate URL is allowed here because the user explicitly
+// asks for an independent subscription with its own category, filter rules,
+// read state and unread counters.
+func (h *handler) duplicateFeedHandler(w http.ResponseWriter, r *http.Request) {
+	feedID := request.RouteInt64Param(r, "feedID")
+	if feedID == 0 {
+		response.JSONBadRequest(w, r, errors.New("invalid feed ID"))
+		return
+	}
+
+	var duplicationRequest model.FeedDuplicationRequest
+	if err := json_parser.NewDecoder(r.Body).Decode(&duplicationRequest); err != nil {
+		response.JSONBadRequest(w, r, err)
+		return
+	}
+
+	userID := request.UserID(r)
+
+	exists, err := h.store.FeedExists(userID, feedID)
+	if err != nil {
+		response.JSONServerError(w, r, err)
+		return
+	}
+	if !exists {
+		response.JSONNotFound(w, r)
+		return
+	}
+
+	if duplicationRequest.CategoryID <= 0 {
+		response.JSONBadRequest(w, r, locale.NewLocalizedError("error.feed_mandatory_fields").Error())
+		return
+	}
+
+	categoryExists, err := h.store.CategoryIDExists(userID, duplicationRequest.CategoryID)
+	if err != nil {
+		response.JSONServerError(w, r, err)
+		return
+	}
+	if !categoryExists {
+		response.JSONBadRequest(w, r, locale.NewLocalizedError("error.feed_category_not_found").Error())
+		return
+	}
+
+	duplicateFeed, localizedError := feedHandler.DuplicateFeed(h.store, userID, feedID, &duplicationRequest)
+	if localizedError != nil {
+		response.JSONServerError(w, r, localizedError.Error())
+		return
+	}
+
+	response.JSONCreated(w, r, &feedCreationResponse{FeedID: duplicateFeed.ID})
+}
+
 func (h *handler) refreshFeedHandler(w http.ResponseWriter, r *http.Request) {
 	feedID := request.RouteInt64Param(r, "feedID")
 	if feedID == 0 {

@@ -66,6 +66,7 @@ func Serve(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("POST /feed/{feedID}/refresh", handler.refreshFeed)
 	mux.HandleFunc("GET /feed/{feedID}/edit", handler.showEditFeedPage)
 	mux.HandleFunc("POST /feed/{feedID}/remove", handler.removeFeed)
+	mux.HandleFunc("POST /feed/{feedID}/duplicate", handler.duplicateFeed)
 	mux.HandleFunc("POST /feed/{feedID}/update", handler.updateFeed)
 	mux.HandleFunc("GET /feed/{feedID}/entries", handler.showFeedEntriesPage)
 	mux.HandleFunc("GET /feed/{feedID}/entries/all", handler.showFeedEntriesAllPage)

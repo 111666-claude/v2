@@ -171,6 +171,51 @@ func (r *RequestBuilder) WithoutCompression() *RequestBuilder {
 	return r
 }
 
+// HeadersSnapshot returns a copy of the request headers currently configured
+// on the builder. It is used by the shared fetch layer to derive a stable key
+// for request coalescing.
+func (r *RequestBuilder) HeadersSnapshot() http.Header {
+	return r.headers.Clone()
+}
+
+// OptionsSnapshot serializes the non-header request options that can change
+// how the upstream is contacted. Two feeds share a fetched response only when
+// these options are identical, so credentials, proxy and TLS differences
+// always result in separate requests.
+func (r *RequestBuilder) OptionsSnapshot() string {
+	return fmt.Sprintf(
+		"cookie=%q|cookieSiteHost=%q|clientProxyURL=%q|timeout=%s|useClientProxy=%t|withoutRedirects=%t|ignoreTLSErrors=%t|disableHTTP2=%t|disableCompression=%t|feedProxyURL=%q",
+		r.cookie,
+		r.cookieSiteHost,
+		r.clientProxyURLString(),
+		r.clientTimeout,
+		r.useClientProxy,
+		r.withoutRedirects,
+		r.ignoreTLSErrors,
+		r.disableHTTP2,
+		r.disableCompression,
+		r.feedProxyURL,
+	)
+}
+
+func (r *RequestBuilder) clientProxyURLString() string {
+	if r.clientProxyURL == nil {
+		return ""
+	}
+	return r.clientProxyURL.String()
+}
+
+// UsesRotatingProxy reports whether the request goes through the global proxy
+// rotator, which selects a different proxy on every execution. Callers that
+// coalesce identical requests must bypass the cache in that case since the
+// upstream path is not deterministic.
+func (r *RequestBuilder) UsesRotatingProxy() bool {
+	return r.feedProxyURL == "" &&
+		!r.useClientProxy &&
+		r.proxyRotator != nil &&
+		r.proxyRotator.HasProxies()
+}
+
 func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, error) {
 	var clientProxyURL *url.URL
 	proxySource := proxySourceNone

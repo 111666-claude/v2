@@ -483,3 +483,206 @@ func (s *Storage) ResetNextCheckAt() error {
 	_, err := s.db.Exec(`UPDATE feeds SET next_check_at=now()`)
 	return err
 }
+
+// DuplicateFeed creates an explicit copy of an existing feed in the given
+// category. The duplicate keeps the same feed URL and configuration but gets
+// its own entries (with independent read/starred states and unread counters),
+// enclosures and icon association. Entry tombstones are intentionally not
+// copied so that the duplicate starts without the original feed's deletion
+// history. HTTP cache headers and error counters are reset so that the new
+// feed performs a clean refresh on its own schedule. Everything happens in a
+// single transaction: a failure leaves the original feed untouched.
+func (s *Storage) DuplicateFeed(userID, sourceFeedID, targetCategoryID int64, title string) (int64, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, fmt.Errorf(`store: unable to start transaction: %v`, err)
+	}
+	defer tx.Rollback()
+
+	var newFeedID int64
+	err = tx.QueryRow(`
+		INSERT INTO feeds (
+			feed_url,
+			site_url,
+			title,
+			category_id,
+			user_id,
+			etag_header,
+			last_modified_header,
+			crawler,
+			user_agent,
+			cookie,
+			username,
+			password,
+			disabled,
+			scraper_rules,
+			rewrite_rules,
+			blocklist_rules,
+			keeplist_rules,
+			block_filter_entry_rules,
+			keep_filter_entry_rules,
+			ignore_http_cache,
+			allow_self_signed_certificates,
+			fetch_via_proxy,
+			hide_globally,
+			url_rewrite_rules,
+			no_media_player,
+			apprise_service_urls,
+			webhook_url,
+			disable_http2,
+			description,
+			proxy_url,
+			ignore_entry_updates,
+			language,
+			checked_at,
+			next_check_at,
+			parsing_error_msg,
+			parsing_error_count
+		)
+		SELECT
+			feed_url,
+			site_url,
+			$3,
+			$2,
+			user_id,
+			'',
+			'',
+			crawler,
+			user_agent,
+			cookie,
+			username,
+			password,
+			disabled,
+			scraper_rules,
+			rewrite_rules,
+			blocklist_rules,
+			keeplist_rules,
+			block_filter_entry_rules,
+			keep_filter_entry_rules,
+			ignore_http_cache,
+			allow_self_signed_certificates,
+			fetch_via_proxy,
+			hide_globally,
+			url_rewrite_rules,
+			no_media_player,
+			apprise_service_urls,
+			webhook_url,
+			disable_http2,
+			description,
+			proxy_url,
+			ignore_entry_updates,
+			language,
+			now(),
+			now(),
+			'',
+			0
+		FROM
+			feeds
+		WHERE
+			id = $1 AND user_id = $4
+		RETURNING
+			id
+	`, sourceFeedID, targetCategoryID, title, userID).Scan(&newFeedID)
+	if err != nil {
+		return 0, fmt.Errorf(`store: unable to duplicate feed #%d: %v`, sourceFeedID, err)
+	}
+
+	// Copy the entries into the new feed. Each entry gets a fresh id and keeps
+	// its own status/starred flag, so read states and unread counters stay
+	// independent between the two feeds.
+	if _, err = tx.Exec(`
+		INSERT INTO entries (
+			title,
+			hash,
+			url,
+			comments_url,
+			published_at,
+			content,
+			author,
+			user_id,
+			feed_id,
+			reading_time,
+			changed_at,
+			document_vectors,
+			tags,
+			language,
+			status,
+			starred,
+			share_code,
+			created_at
+		)
+		SELECT
+			title,
+			hash,
+			url,
+			comments_url,
+			published_at,
+			content,
+			author,
+			user_id,
+			$2,
+			reading_time,
+			changed_at,
+			document_vectors,
+			tags,
+			language,
+			status,
+			starred,
+			'',
+			now()
+		FROM
+			entries
+		WHERE
+			feed_id = $1 AND user_id = $3
+	`, sourceFeedID, newFeedID, userID); err != nil {
+		return 0, fmt.Errorf(`store: unable to duplicate entries of feed #%d: %v`, sourceFeedID, err)
+	}
+
+	// Copy the enclosures by matching old and new entries on their hash (the
+	// (feed_id, hash) pair is unique within a feed). The media progression is
+	// intentionally reset since it is per-user playback state for the new copy.
+	if _, err = tx.Exec(`
+		INSERT INTO enclosures (
+			url,
+			size,
+			mime_type,
+			entry_id,
+			user_id,
+			media_progression
+		)
+		SELECT
+			source_enclosures.url,
+			source_enclosures.size,
+			source_enclosures.mime_type,
+			duplicate_entries.id,
+			duplicate_entries.user_id,
+			0
+		FROM
+			enclosures AS source_enclosures
+		JOIN
+			entries AS source_entries ON source_entries.id = source_enclosures.entry_id
+		JOIN
+			entries AS duplicate_entries
+			ON duplicate_entries.feed_id = $2
+			AND duplicate_entries.hash = source_entries.hash
+		WHERE
+			source_entries.feed_id = $1
+	`, sourceFeedID, newFeedID); err != nil {
+		return 0, fmt.Errorf(`store: unable to duplicate enclosures of feed #%d: %v`, sourceFeedID, err)
+	}
+
+	// Share the existing icon instead of re-downloading it.
+	if _, err = tx.Exec(`
+		INSERT INTO feed_icons (feed_id, icon_id)
+		SELECT $2, icon_id FROM feed_icons WHERE feed_id = $1
+		ON CONFLICT DO NOTHING
+	`, sourceFeedID, newFeedID); err != nil {
+		return 0, fmt.Errorf(`store: unable to duplicate icon of feed #%d: %v`, sourceFeedID, err)
+	}
+
+	if err = tx.Commit(); err != nil {
+		return 0, fmt.Errorf(`store: unable to commit feed duplication: %v`, err)
+	}
+
+	return newFeedID, nil
+}

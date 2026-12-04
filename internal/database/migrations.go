@@ -1590,4 +1590,16 @@ var migrations = [...]func(tx *sql.Tx) error{
 		_, err = tx.Exec(sql)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Users are allowed to explicitly duplicate a feed (for example, to keep
+		// different filter rules or categories for the same upstream URL). The
+		// application still rejects accidental duplicates on feed
+		// creation/modification, so the database constraint is replaced by a
+		// plain index preserving the same lookup performance.
+		_, err = tx.Exec(`
+			ALTER TABLE feeds DROP CONSTRAINT IF EXISTS feeds_user_id_feed_url_key;
+			CREATE INDEX IF NOT EXISTS feeds_user_id_feed_url_idx ON feeds (user_id, feed_url);
+		`)
+		return err
+	},
 }

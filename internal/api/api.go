@@ -44,6 +44,7 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("GET /v1/feeds/counters", handler.fetchCountersHandler)
 	mux.HandleFunc("PUT /v1/feeds/refresh", handler.refreshAllFeedsHandler)
 	mux.HandleFunc("PUT /v1/feeds/{feedID}/refresh", handler.refreshFeedHandler)
+	mux.HandleFunc("POST /v1/feeds/{feedID}/duplicate", handler.duplicateFeedHandler)
 	mux.HandleFunc("GET /v1/feeds/{feedID}", handler.getFeedHandler)
 	mux.HandleFunc("PUT /v1/feeds/{feedID}", handler.updateFeedHandler)
 	mux.HandleFunc("DELETE /v1/feeds/{feedID}", handler.removeFeedHandler)

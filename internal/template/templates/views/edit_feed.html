@@ -291,6 +291,25 @@
         </ul>
     </div>
 
+    <div class="panel">
+        <form action="{{ routePath "/feed/%d/duplicate" .feed.ID }}" method="post" autocomplete="off">
+            <input type="hidden" name="csrf" value="{{ .csrf }}">
+            <strong>{{ t "action.duplicate_feed" }}</strong>
+            <p>{{ t "page.edit_feed.duplicate_help" }}</p>
+            <label for="form-duplicate-category">{{ t "form.feed.label.duplicate_category" }}</label>
+            <select id="form-duplicate-category" name="category_id">
+            {{ range .categories }}
+                <option value="{{ .ID }}" {{ if eq .ID $.form.CategoryID }}selected="selected"{{ end }}>{{ .Title }}</option>
+            {{ end }}
+            </select>
+            <label for="form-duplicate-title">{{ t "form.feed.label.duplicate_title" }}</label>
+            <input type="text" name="title" id="form-duplicate-title" placeholder="{{ .feed.Title }}" spellcheck="false">
+            <div class="buttons">
+                <button type="submit" class="button button-primary" data-label-loading="{{ t "form.submit.saving" }}">{{ t "action.duplicate_feed" }}</button>
+            </div>
+        </form>
+    </div>
+
     <div role="alert" class="alert alert-error">
         <a href="#"
             data-confirm="true"

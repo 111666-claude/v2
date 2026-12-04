@@ -184,6 +184,16 @@ type FeedCreationRequestFromSubscriptionDiscovery struct {
 	FeedCreationRequest
 }
 
+// FeedDuplicationRequest represents the request to create an explicit copy of
+// an existing feed. The copy keeps the source feed's URL and per-feed
+// configuration but lives in the target category and gets its own entries,
+// filter rules and counters. Title is optional: an empty value keeps the
+// source feed title.
+type FeedDuplicationRequest struct {
+	CategoryID int64  `json:"category_id"`
+	Title      string `json:"title"`
+}
+
 // FeedModificationRequest represents the request to update a feed.
 type FeedModificationRequest struct {
 	FeedURL                     *string `json:"feed_url"`

@@ -696,6 +696,33 @@ func (c *Client) CreateFeedContext(ctx context.Context, feedCreationRequest *Fee
 	return r.FeedID, nil
 }
 
+// DuplicateFeed creates an explicit, independent copy of an existing feed.
+func (c *Client) DuplicateFeed(feedID int64, duplicationRequest *FeedDuplicationRequest) (int64, error) {
+	ctx, cancel := withDefaultTimeout()
+	defer cancel()
+	return c.DuplicateFeedContext(ctx, feedID, duplicationRequest)
+}
+
+// DuplicateFeedContext creates an explicit, independent copy of an existing feed.
+func (c *Client) DuplicateFeedContext(ctx context.Context, feedID int64, duplicationRequest *FeedDuplicationRequest) (int64, error) {
+	body, err := c.request.Post(ctx, fmt.Sprintf("/v1/feeds/%d/duplicate", feedID), duplicationRequest)
+	if err != nil {
+		return 0, err
+	}
+	defer body.Close()
+
+	type result struct {
+		FeedID int64 `json:"feed_id"`
+	}
+
+	var r result
+	if err := json.NewDecoder(body).Decode(&r); err != nil {
+		return 0, fmt.Errorf("miniflux: response error (%v)", err)
+	}
+
+	return r.FeedID, nil
+}
+
 // UpdateFeed updates a feed.
 func (c *Client) UpdateFeed(feedID int64, feedChanges *FeedModificationRequest) (*Feed, error) {
 	ctx, cancel := withDefaultTimeout()

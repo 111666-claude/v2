@@ -18,6 +18,7 @@ import (
 	"miniflux.app/v2/internal/reader/icon"
 	"miniflux.app/v2/internal/reader/parser"
 	"miniflux.app/v2/internal/reader/processor"
+	"miniflux.app/v2/internal/reader/sharedfetch"
 	"miniflux.app/v2/internal/storage"
 )
 
@@ -26,6 +27,19 @@ var (
 	ErrFeedNotFound     = errors.New("fetcher: feed not found")
 	ErrDuplicatedFeed   = errors.New("fetcher: duplicated feed")
 )
+
+// sharedFeedFetchCache coalesces the HTTP fetch of feeds that share the same
+// upstream URL and request options (notably explicit feed duplicates). Each
+// feed still processes the shared response independently, so its error state,
+// filtering and unread counters remain isolated.
+var sharedFeedFetchCache = sharedfetch.NewCache()
+
+// SetSharedFeedFetchTTLForTest overrides the snapshot lifetime of the
+// process-wide shared fetch cache for this cache instance only, letting a
+// test exercise TTL expiry without affecting parallel tests.
+func SetSharedFeedFetchTTLForTest(ttl time.Duration) {
+	sharedFeedFetchCache.SetTTLForTest(ttl)
+}
 
 func getTranslatedLocalizedError(store *storage.Storage, userID int64, originalFeed *model.Feed, localizedError *locale.LocalizedErrorWrapper) *locale.LocalizedErrorWrapper {
 	user, storeErr := store.UserByID(userID)
@@ -200,6 +214,59 @@ func CreateFeed(store *storage.Storage, userID int64, feedCreationRequest *model
 	return subscription, nil
 }
 
+// DuplicateFeed creates an explicit, independent copy of an existing feed.
+// The duplicate keeps the source feed's upstream URL and configuration but is
+// stored in the target category and gets its own entries (with independent
+// read states and unread counters). No network request is made: the existing
+// feed's data is copied transactionally.
+func DuplicateFeed(store *storage.Storage, userID, sourceFeedID int64, duplicationRequest *model.FeedDuplicationRequest) (*model.Feed, *locale.LocalizedErrorWrapper) {
+	slog.Debug("Begin feed duplication process",
+		slog.Int64("user_id", userID),
+		slog.Int64("source_feed_id", sourceFeedID),
+		slog.Int64("target_category_id", duplicationRequest.CategoryID),
+	)
+
+	sourceFeed, storeErr := store.FeedByID(userID, sourceFeedID)
+	if storeErr != nil {
+		return nil, locale.NewLocalizedErrorWrapper(storeErr, "error.database_error", storeErr)
+	}
+	if sourceFeed == nil {
+		return nil, locale.NewLocalizedErrorWrapper(ErrFeedNotFound, "error.feed_not_found")
+	}
+
+	categoryExists, storeErr := store.CategoryIDExists(userID, duplicationRequest.CategoryID)
+	if storeErr != nil {
+		return nil, locale.NewLocalizedErrorWrapper(storeErr, "error.database_error", storeErr)
+	}
+	if !categoryExists {
+		return nil, locale.NewLocalizedErrorWrapper(ErrCategoryNotFound, "error.category_not_found")
+	}
+
+	title := duplicationRequest.Title
+	if title == "" {
+		title = sourceFeed.Title
+	}
+
+	newFeedID, storeErr := store.DuplicateFeed(userID, sourceFeedID, duplicationRequest.CategoryID, title)
+	if storeErr != nil {
+		return nil, locale.NewLocalizedErrorWrapper(storeErr, "error.database_error", storeErr)
+	}
+
+	duplicateFeed, storeErr := store.FeedByID(userID, newFeedID)
+	if storeErr != nil {
+		return nil, locale.NewLocalizedErrorWrapper(storeErr, "error.database_error", storeErr)
+	}
+
+	slog.Debug("Duplicated feed",
+		slog.Int64("user_id", userID),
+		slog.Int64("source_feed_id", sourceFeedID),
+		slog.Int64("duplicate_feed_id", newFeedID),
+		slog.String("feed_url", duplicateFeed.FeedURL),
+	)
+
+	return duplicateFeed, nil
+}
+
 // RefreshFeed refreshes a feed.
 func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool) *locale.LocalizedErrorWrapper {
 	slog.Debug("Begin feed refresh process",
@@ -248,7 +315,10 @@ func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool
 			WithLastModified(originalFeed.LastModifiedHeader)
 	}
 
-	responseHandler := fetcher.NewResponseHandler(requestBuilder.ExecuteRequest(originalFeed.FeedURL))
+	// Duplicate feeds share the same upstream URL: route the request through
+	// the shared fetch cache so that only one HTTP call is made per refresh
+	// wave, while each feed keeps its own response handling and state.
+	responseHandler := sharedFeedFetchCache.Do(originalFeed.FeedURL, requestBuilder)
 	defer responseHandler.Close()
 
 	if responseHandler.IsRateLimited() {
@@ -270,11 +340,6 @@ func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool
 			slog.String("feed_url", originalFeed.FeedURL),
 			slog.Any("error", localizedError.Error()),
 		)
-		return getTranslatedLocalizedError(store, userID, originalFeed, localizedError)
-	}
-
-	if store.AnotherFeedURLExists(userID, originalFeed.ID, responseHandler.EffectiveURL()) {
-		localizedError := locale.NewLocalizedErrorWrapper(ErrDuplicatedFeed, "error.duplicated_feed")
 		return getTranslatedLocalizedError(store, userID, originalFeed, localizedError)
 	}
 

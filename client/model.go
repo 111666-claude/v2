@@ -213,6 +213,14 @@ type FeedCreationRequest struct {
 	ProxyURL                    string `json:"proxy_url"`
 }
 
+// FeedDuplicationRequest represents the request to create an explicit copy of
+// an existing feed. The duplicate keeps the source feed URL but gets its own
+// category, entries and counters. An empty Title reuses the source title.
+type FeedDuplicationRequest struct {
+	CategoryID int64  `json:"category_id"`
+	Title      string `json:"title"`
+}
+
 // FeedModificationRequest represents the request to update a feed.
 type FeedModificationRequest struct {
 	FeedURL                     *string `json:"feed_url"`
