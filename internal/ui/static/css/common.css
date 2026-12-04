@@ -1432,3 +1432,114 @@ footer .elevator {
 .pagination-entry-top .elevator {
     display: none;
 }
+
+/* TOTP two-factor authentication */
+.totp-login-form .totp-page-title {
+    font-size: 1.4em;
+    margin: 0 0 10px;
+    text-align: center;
+}
+
+.totp-login-form .totp-intro,
+.totp-login-form .totp-help,
+.totp-login-form .totp-back-link,
+.totp-login-form .totp-remaining {
+    text-align: center;
+}
+
+.totp-code-input {
+    font-size: 1.7em;
+    letter-spacing: 0.45em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    padding-left: 0.45em; /* balance the trailing letter-spacing */
+}
+
+.totp-help {
+    font-size: 0.85em;
+    opacity: 0.8;
+    margin-top: 6px;
+}
+
+.totp-remaining {
+    font-size: 0.9em;
+    color: var(--alert-error-color);
+    margin: 8px 0 0;
+}
+
+.totp-back-link {
+    margin-top: 18px;
+    font-size: 0.95em;
+}
+
+.totp-setup .totp-qr {
+    margin: 18px 0;
+    text-align: center;
+}
+
+.totp-setup .totp-qr img {
+    width: 240px;
+    height: 240px;
+    background: #fff;
+    padding: 8px;
+    border: 1px solid var(--table-border-color);
+    border-radius: 8px;
+}
+
+.totp-secret {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.05em;
+    letter-spacing: 0.12em;
+    user-select: all;
+    word-break: break-all;
+    padding: 6px 10px;
+    border: 1px solid var(--table-border-color);
+    border-radius: 5px;
+    background: var(--table-tr-hover-background-color);
+}
+
+.totp-uri-details {
+    margin: 12px 0 18px;
+}
+
+.totp-uri {
+    display: block;
+    margin-top: 8px;
+    font-size: 0.8em;
+    word-break: break-all;
+    opacity: 0.85;
+}
+
+.totp-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    margin: 10px 0;
+}
+
+.totp-status-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+}
+
+.totp-status-enabled {
+    color: var(--alert-success-color);
+}
+
+.totp-status-enabled .totp-status-dot {
+    background-color: var(--alert-success-color);
+}
+
+.totp-status-disabled {
+    color: var(--alert-color);
+    font-weight: 400;
+}
+
+.totp-admin-reset {
+    margin-top: 24px;
+}

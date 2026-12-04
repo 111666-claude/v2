@@ -375,7 +375,11 @@ func (s *Storage) UserByID(userID int64) (*model.User, error) {
 			block_filter_entry_rules,
 			keep_filter_entry_rules,
 			always_open_external_links,
-			open_external_links_in_new_tab
+			open_external_links_in_new_tab,
+			COALESCE(totp_secret, ''),
+			totp_last_counter,
+			totp_failed_attempts,
+			totp_locked_until
 		FROM
 			users
 		WHERE
@@ -418,7 +422,11 @@ func (s *Storage) UserByUsername(username string) (*model.User, error) {
 			block_filter_entry_rules,
 			keep_filter_entry_rules,
 			always_open_external_links,
-			open_external_links_in_new_tab
+			open_external_links_in_new_tab,
+			COALESCE(totp_secret, ''),
+			totp_last_counter,
+			totp_failed_attempts,
+			totp_locked_until
 		FROM
 			users
 		WHERE
@@ -461,7 +469,11 @@ func (s *Storage) UserByField(field, value string) (*model.User, error) {
 			block_filter_entry_rules,
 			keep_filter_entry_rules,
 			always_open_external_links,
-			open_external_links_in_new_tab
+			open_external_links_in_new_tab,
+			COALESCE(totp_secret, ''),
+			totp_last_counter,
+			totp_failed_attempts,
+			totp_locked_until
 		FROM
 			users
 		WHERE
@@ -512,7 +524,11 @@ func (s *Storage) UserByAPIKey(token string) (*model.User, error) {
 			u.block_filter_entry_rules,
 			u.keep_filter_entry_rules,
 			u.always_open_external_links,
-			u.open_external_links_in_new_tab
+			u.open_external_links_in_new_tab,
+			COALESCE(u.totp_secret, ''),
+			u.totp_last_counter,
+			u.totp_failed_attempts,
+			u.totp_locked_until
 		FROM
 			users u
 		INNER JOIN
@@ -557,6 +573,10 @@ func (s *Storage) fetchUser(query string, args ...any) (*model.User, error) {
 		&user.KeepFilterEntryRules,
 		&user.AlwaysOpenExternalLinks,
 		&user.OpenExternalLinksInNewTab,
+		&user.TOTPSecret,
+		&user.TOTPLastCounter,
+		&user.TOTPFailedAttempts,
+		&user.TOTPLockedUntil,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -564,6 +584,8 @@ func (s *Storage) fetchUser(query string, args ...any) (*model.User, error) {
 	} else if err != nil {
 		return nil, fmt.Errorf(`store: unable to fetch user: %v`, err)
 	}
+
+	user.TOTPEnabled = user.TOTPSecret != ""
 
 	return &user, nil
 }
@@ -610,7 +632,11 @@ func (s *Storage) Users() (model.Users, error) {
 			block_filter_entry_rules,
 			keep_filter_entry_rules,
 			always_open_external_links,
-			open_external_links_in_new_tab
+			open_external_links_in_new_tab,
+			COALESCE(totp_secret, ''),
+			totp_last_counter,
+			totp_failed_attempts,
+			totp_locked_until
 		FROM
 			users
 		ORDER BY username ASC
@@ -656,11 +682,17 @@ func (s *Storage) Users() (model.Users, error) {
 			&user.KeepFilterEntryRules,
 			&user.AlwaysOpenExternalLinks,
 			&user.OpenExternalLinksInNewTab,
+			&user.TOTPSecret,
+			&user.TOTPLastCounter,
+			&user.TOTPFailedAttempts,
+			&user.TOTPLockedUntil,
 		)
 
 		if err != nil {
 			return nil, fmt.Errorf(`store: unable to fetch users row: %v`, err)
 		}
+
+		user.TOTPEnabled = user.TOTPSecret != ""
 
 		users = append(users, &user)
 	}

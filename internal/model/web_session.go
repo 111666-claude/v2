@@ -40,9 +40,31 @@ type webSessionState struct {
 	ErrorMessage       string                `json:"error_message,omitempty"`
 	OAuth2             *WebSessionOAuth2     `json:"oauth2,omitempty"`
 	WebAuthn           *webauthn.SessionData `json:"webauthn,omitempty"`
+	TOTPSetup          *TOTPSetupState       `json:"totp_setup,omitempty"`
+	TOTPLogin          *TOTPLoginState       `json:"totp_login,omitempty"`
 	LastForceRefreshAt *time.Time            `json:"last_force_refresh_at,omitempty"`
 	Language           string                `json:"language,omitempty"`
 	Theme              string                `json:"theme,omitempty"`
+}
+
+// TOTPSetupState holds the pending TOTP enrollment secret between the setup
+// page display and the confirmation code submission. The secret is not yet
+// persisted on the user until the confirmation code validates.
+type TOTPSetupState struct {
+	Secret    string    `json:"secret"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// TOTPLoginState is the pending second-factor challenge created after the
+// password step of a TOTP-protected login succeeds. The session itself is
+// still unauthenticated until the TOTP code validates.
+type TOTPLoginState struct {
+	UserID      int64     `json:"user_id"`
+	Username    string    `json:"username"`
+	RedirectURL string    `json:"redirect_url,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	ExpiresAt   time.Time `json:"expires_at"`
 }
 
 // WebSessionOAuth2 stores transient OAuth2 flow state.
@@ -266,6 +288,46 @@ func (s *WebSession) MarkForceRefreshed() {
 func (s *WebSession) SetWebAuthn(data *webauthn.SessionData) {
 	s.dirty = true
 	s.state.WebAuthn = data
+}
+
+// SetTOTPSetup stores the pending TOTP enrollment state.
+func (s *WebSession) SetTOTPSetup(state *TOTPSetupState) {
+	s.dirty = true
+	s.state.TOTPSetup = state
+}
+
+// TOTPSetup returns the pending enrollment state, or nil when absent.
+func (s *WebSession) TOTPSetup() *TOTPSetupState {
+	return s.state.TOTPSetup
+}
+
+// ConsumeTOTPSetup returns and clears the pending TOTP enrollment state.
+func (s *WebSession) ConsumeTOTPSetup() *TOTPSetupState {
+	state := s.state.TOTPSetup
+	if state != nil {
+		s.dirty = true
+		s.state.TOTPSetup = nil
+	}
+	return state
+}
+
+// SetTOTPLogin stores the pending TOTP login challenge.
+func (s *WebSession) SetTOTPLogin(state *TOTPLoginState) {
+	s.dirty = true
+	s.state.TOTPLogin = state
+}
+
+// TOTPLogin returns the pending TOTP login challenge, or nil when absent.
+func (s *WebSession) TOTPLogin() *TOTPLoginState {
+	return s.state.TOTPLogin
+}
+
+// ClearTOTPLogin discards the pending TOTP login challenge.
+func (s *WebSession) ClearTOTPLogin() {
+	if s.state.TOTPLogin != nil {
+		s.dirty = true
+		s.state.TOTPLogin = nil
+	}
 }
 
 // MarshalState serializes the session state to JSON for storage.

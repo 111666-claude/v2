@@ -30,4 +30,18 @@
         <button type="submit" class="button button-primary" data-label-loading="{{ t "form.submit.saving" }}">{{ t "action.update" }}</button> {{ t "action.or" }} <a href="{{ routePath "/users" }}">{{ t "action.cancel" }}</a>
     </div>
 </form>
+
+{{ if .selected_user.TOTPEnabled }}
+<fieldset class="totp-admin-reset">
+    <legend>{{ t "page.settings.totp.title" }}</legend>
+    <p>{{ t "page.settings.totp.admin_reset_description" .selected_user.Username }}</p>
+    <form method="post" autocomplete="off" action="{{ routePath "/users/%d/totp/reset" .selected_user.ID }}"
+          data-totp-confirm="{{ t "page.settings.totp.reset_confirm" .selected_user.Username }}">
+        <input type="hidden" name="csrf" value="{{ .csrf }}">
+        <div class="buttons">
+            <button type="submit" class="button button-danger" data-label-loading="{{ t "form.submit.saving" }}">{{ t "page.settings.totp.reset" }}</button>
+        </div>
+    </form>
+</fieldset>
+{{ end }}
 {{ end }}

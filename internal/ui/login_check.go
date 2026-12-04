@@ -7,11 +7,13 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"miniflux.app/v2/internal/config"
 	"miniflux.app/v2/internal/http/request"
 	"miniflux.app/v2/internal/http/response"
 	"miniflux.app/v2/internal/locale"
+	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/ui/form"
 	"miniflux.app/v2/internal/ui/view"
 	"miniflux.app/v2/internal/urllib"
@@ -78,6 +80,33 @@ func (h *handler) checkLogin(w http.ResponseWriter, r *http.Request) {
 		slog.Int64("user_id", user.ID),
 		slog.String("username", authForm.Username),
 	)
+
+	// TOTP is an optional second factor for local password web login. The
+	// password step alone must not establish a session when it is enabled:
+	// persist a short-lived challenge in the browser session and route to
+	// the code entry page. The session is bound to the user only after the
+	// TOTP code validates in checkTwoFactor.
+	if user.TOTPEnabled {
+		session := request.WebSession(r)
+		now := time.Now().UTC()
+		session.SetTOTPLogin(&model.TOTPLoginState{
+			UserID:      user.ID,
+			Username:    user.Username,
+			RedirectURL: redirectURL,
+			CreatedAt:   now,
+			ExpiresAt:   now.Add(totpLoginChallengeTTL),
+		})
+
+		slog.Info("Password accepted; TOTP second factor required",
+			slog.String("client_ip", clientIP),
+			slog.String("user_agent", r.UserAgent()),
+			slog.Int64("user_id", user.ID),
+			slog.String("username", user.Username),
+		)
+
+		response.HTMLRedirect(w, r, h.routePath("/two-factor"))
+		return
+	}
 
 	h.store.SetLastLogin(user.ID)
 	if err := authenticateWebSession(w, r, h.store, user); err != nil {

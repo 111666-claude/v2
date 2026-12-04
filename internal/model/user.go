@@ -43,6 +43,16 @@ type User struct {
 	ShowReadingTime                 bool       `json:"show_reading_time"`
 	EntrySwipe                      bool       `json:"entry_swipe"`
 	IsAdmin                         bool       `json:"is_admin"`
+
+	// TOTP (RFC 6238) second factor for local password web login.
+	// TOTPSecret is the Base32 seed and must never be serialized to the
+	// API or any other external representation; TOTPEnabled is the only
+	// TOTP state exposed in JSON.
+	TOTPSecret         string     `json:"-"`
+	TOTPLastCounter    int64      `json:"-"`
+	TOTPFailedAttempts int        `json:"-"`
+	TOTPLockedUntil    *time.Time `json:"-"`
+	TOTPEnabled        bool       `json:"totp_enabled"`
 }
 
 // UserCreationRequest represents the request to create a user.

@@ -127,6 +127,17 @@ func Serve(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("POST /settings", handler.updateSettings)
 	mux.HandleFunc("GET /authentication", handler.showAuthenticationPage)
 	mux.HandleFunc("POST /authentication", handler.updateAuthentication)
+
+	// Optional per-user TOTP second factor (RFC 6238).
+	mux.HandleFunc("GET /authentication/totp/setup", handler.showTOTPSetupPage)
+	mux.HandleFunc("POST /authentication/totp/setup", handler.confirmTOTPSetup)
+	mux.HandleFunc("GET /authentication/totp/qr", handler.showTOTPQrCode)
+	mux.HandleFunc("POST /authentication/totp/disable", handler.disableTOTP)
+	mux.HandleFunc("POST /users/{userID}/totp/reset", handler.resetUserTOTP)
+
+	// Two-step password + TOTP login.
+	mux.HandleFunc("GET /two-factor", handler.showTwoFactorPage)
+	mux.HandleFunc("POST /two-factor", handler.checkTwoFactor)
 	mux.HandleFunc("GET /integrations", handler.showIntegrationPage)
 	mux.HandleFunc("POST /integration", handler.updateIntegration)
 	mux.HandleFunc("GET /about", handler.showAboutPage)

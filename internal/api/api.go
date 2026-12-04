@@ -27,6 +27,7 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("GET /v1/users/{identifier}", handler.dispatchUserLookupHandler)
 	mux.HandleFunc("PUT /v1/users/{userID}", handler.updateUserHandler)
 	mux.HandleFunc("DELETE /v1/users/{userID}", handler.removeUserHandler)
+	mux.HandleFunc("DELETE /v1/users/{userID}/totp", handler.resetUserTOTPHandler)
 	mux.HandleFunc("PUT /v1/users/{userID}/mark-all-as-read", handler.markUserAsReadHandler)
 	mux.HandleFunc("GET /v1/me", handler.currentUserHandler)
 	mux.HandleFunc("POST /v1/categories", handler.createCategoryHandler)

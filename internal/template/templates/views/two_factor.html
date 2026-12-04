@@ -1,0 +1,39 @@
+{{ define "title"}}{{ t "page.two_factor.title" }}{{ end }}
+
+{{ define "page_header"}}{{ end }}
+
+{{ define "content"}}
+<section class="login-form totp-login-form">
+    <h1 class="totp-page-title">{{ t "page.two_factor.title" }}</h1>
+    <p class="totp-intro">{{ t "page.two_factor.intro" .username }}</p>
+
+    {{ if .errorMessage }}
+        <div role="alert" class="alert alert-error">{{ .errorMessage }}</div>
+    {{ end }}
+
+    <form action="{{ routePath "/two-factor" }}" method="post" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ .csrf }}">
+
+        <label for="form-totp-code">{{ t "form.totp.label.code" }}</label>
+        <input type="text" name="code" id="form-totp-code"
+               class="totp-code-input"
+               inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"
+               autocomplete="one-time-code" required autofocus
+               aria-describedby="totp-code-help">
+
+        <p id="totp-code-help" class="totp-help">{{ t "page.two_factor.hint" }}</p>
+
+        {{ if .remainingAttempts }}
+            <p class="totp-remaining" role="status">{{ t "page.two_factor.remaining" .remainingAttempts }}</p>
+        {{ end }}
+
+        <div class="buttons">
+            <button type="submit" class="button button-primary" data-label-loading="{{ t "form.submit.loading" }}">{{ t "action.verify" }}</button>
+        </div>
+    </form>
+
+    <p class="totp-back-link">
+        <a href="{{ routePath "/" }}">{{ t "page.two_factor.back_to_login" }}</a>
+    </p>
+</section>
+{{ end }}

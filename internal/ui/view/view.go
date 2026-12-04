@@ -23,6 +23,10 @@ type view struct {
 	params map[string]any
 }
 
+// View is the exported alias of the per-request template view, allowing
+// helpers in the ui package to name the type.
+type View = view
+
 // Set adds a new template argument.
 func (v *view) Set(param string, value any) *view {
 	v.params[param] = value
@@ -92,10 +96,17 @@ func csp(user *model.User, nonce string) string {
 // HTML renders the given template and writes it as an HTML response with
 // the Content-Security-Policy header set.
 func (v *view) HTML(w http.ResponseWriter, r *http.Request, template string) {
+	v.HTMLStatus(w, r, template, http.StatusOK)
+}
+
+// HTMLStatus renders the given template with an explicit HTTP status code
+// and the same security headers as HTML.
+func (v *view) HTMLStatus(w http.ResponseWriter, r *http.Request, template string, statusCode int) {
 	response.NewBuilder(w, r).
 		WithHeader("Content-Type", "text/html; charset=utf-8").
 		WithHeader("Cache-Control", "no-cache, max-age=0, must-revalidate, no-store").
 		WithHeader("Content-Security-Policy", v.CSP()).
+		WithStatus(statusCode).
 		WithBodyAsBytes(v.Render(template)).
 		Write()
 }

@@ -1590,4 +1590,19 @@ var migrations = [...]func(tx *sql.Tx) error{
 		_, err = tx.Exec(sql)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Optional per-user TOTP (RFC 6238) second factor for local
+		// password web login. totp_secret holds the unpadded Base32 seed
+		// and is NULL when TOTP is disabled. totp_last_counter records the
+		// last accepted time step to reject code replays; the failure
+		// columns implement the bounded verification attempts lockout.
+		_, err = tx.Exec(`
+			ALTER TABLE users
+				ADD COLUMN totp_secret text,
+				ADD COLUMN totp_last_counter bigint NOT NULL DEFAULT 0,
+				ADD COLUMN totp_failed_attempts integer NOT NULL DEFAULT 0,
+				ADD COLUMN totp_locked_until timestamp with time zone;
+		`)
+		return err
+	},
 }

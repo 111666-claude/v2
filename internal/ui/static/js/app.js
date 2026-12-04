@@ -563,7 +563,14 @@ function initializeMainMenuHandlers() {
  */
 function initializeFormHandlers() {
     document.querySelectorAll("form").forEach((element) => {
-        element.onsubmit = () => {
+        element.onsubmit = (event) => {
+            // TOTP disabling and administrator TOTP reset are destructive
+            // account-recovery actions; ask for explicit confirmation.
+            if (element.dataset.totpConfirm && !window.confirm(element.dataset.totpConfirm)) {
+                event.preventDefault();
+                return;
+            }
+
             const buttons = element.querySelectorAll("button[type=submit]");
             buttons.forEach((button) => {
                 if (button.dataset.labelLoading) {

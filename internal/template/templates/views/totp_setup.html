@@ -1,0 +1,49 @@
+{{ define "title"}}{{ t "page.settings.totp.setup.title" }}{{ end }}
+
+{{ define "page_header"}}
+<section class="page-header" aria-labelledby="page-header-title">
+    <h1 id="page-header-title">{{ t "page.settings.totp.setup.title" }}</h1>
+    {{ template "settings_menu" dict "user" .user }}
+</section>
+{{ end }}
+
+{{ define "content"}}
+<form method="post" autocomplete="off" action="{{ routePath "/authentication/totp/setup" }}">
+    <input type="hidden" name="csrf" value="{{ .csrf }}">
+
+    {{ if .errorMessage }}
+        <div role="alert" class="alert alert-error">{{ .errorMessage }}</div>
+    {{ end }}
+
+    <fieldset class="totp-setup">
+        <legend>{{ t "page.settings.totp.title" }}</legend>
+
+        <p>{{ t "page.settings.totp.setup.instructions" }}</p>
+
+        <div class="totp-qr">
+            <img src="{{ .qrURL }}" alt="{{ t "page.settings.totp.qr_alt" }}" width="240" height="240">
+        </div>
+
+        <p>
+            <label for="totp-secret">{{ t "page.settings.totp.secret" }}:</label>
+            <code id="totp-secret" class="totp-secret" title="{{ t "page.settings.totp.secret_hint" }}">{{ .totpSecret }}</code>
+        </p>
+
+        <details class="totp-uri-details">
+            <summary>{{ t "page.settings.totp.uri" }}</summary>
+            <code class="totp-uri">{{ .otpauthURL }}</code>
+        </details>
+
+        <label for="form-totp-code">{{ t "form.totp.label.code" }}</label>
+        <input type="text" name="code" id="form-totp-code"
+               class="totp-code-input"
+               inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"
+               autocomplete="one-time-code" required autofocus>
+
+        <div class="buttons">
+            <button type="submit" class="button button-primary" data-label-loading="{{ t "form.submit.saving" }}">{{ t "page.settings.totp.confirm" }}</button>
+            {{ t "action.or" }} <a href="{{ routePath "/authentication" }}">{{ t "action.cancel" }}</a>
+        </div>
+    </fieldset>
+</form>
+{{ end }}

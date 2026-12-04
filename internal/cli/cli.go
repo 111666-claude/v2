@@ -25,6 +25,7 @@ const (
 	flagFlushSessionsHelp    = "Flush all sessions (disconnect users)"
 	flagCreateAdminHelp      = "Create an admin user from an interactive terminal"
 	flagResetPasswordHelp    = "Reset user password"
+	flagResetTOTPHelp        = "Reset (disable) TOTP two-factor authentication for a user who lost their device"
 	flagResetFeedErrorsHelp  = "Clear all feed errors for all users"
 	flagDebugModeHelp        = "Show debug logs"
 	flagConfigFileHelp       = "Load configuration file"
@@ -46,6 +47,7 @@ func Parse() {
 		flagFlushSessions        bool
 		flagCreateAdmin          bool
 		flagResetPassword        bool
+		flagResetTOTP            bool
 		flagResetFeedErrors      bool
 		flagResetFeedNextCheckAt bool
 		flagDebugMode            bool
@@ -65,6 +67,7 @@ func Parse() {
 	flag.BoolVar(&flagFlushSessions, "flush-sessions", false, flagFlushSessionsHelp)
 	flag.BoolVar(&flagCreateAdmin, "create-admin", false, flagCreateAdminHelp)
 	flag.BoolVar(&flagResetPassword, "reset-password", false, flagResetPasswordHelp)
+	flag.BoolVar(&flagResetTOTP, "reset-totp", false, flagResetTOTPHelp)
 	flag.BoolVar(&flagResetFeedErrors, "reset-feed-errors", false, flagResetFeedErrorsHelp)
 	flag.BoolVar(&flagResetFeedNextCheckAt, "reset-feed-next-check-at", false, flagResetNextCheckAtHelp)
 	flag.BoolVar(&flagDebugMode, "debug", false, flagDebugModeHelp)
@@ -209,6 +212,11 @@ func Parse() {
 
 	if flagResetPassword {
 		resetPassword(store)
+		return
+	}
+
+	if flagResetTOTP {
+		resetTOTP(store)
 		return
 	}
 

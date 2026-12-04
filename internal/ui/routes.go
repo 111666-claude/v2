@@ -39,7 +39,7 @@ func isPublicRoute(r *http.Request) bool {
 	path := r.URL.Path
 
 	switch path {
-	case "/", "/login", "/manifest.json", "/offline",
+	case "/", "/login", "/two-factor", "/manifest.json", "/offline",
 		"/webauthn/login/begin", "/webauthn/login/finish":
 		return true
 	}

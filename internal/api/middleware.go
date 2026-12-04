@@ -162,6 +162,23 @@ func (m *middleware) validateBasicAuth(next http.Handler) http.Handler {
 			return
 		}
 
+		// Compatibility rule for TOTP-enrolled accounts: the interactive
+		// web login enforces password + TOTP, and username/password Basic
+		// authentication cannot carry a second factor, so it is disabled for
+		// these accounts. API keys (X-Auth-Token) remain fully supported and
+		// are the recommended machine-to-machine credential.
+		if user.TOTPEnabled {
+			slog.Warn("[API] Basic HTTP Authentication rejected because TOTP is enabled for this user; use an API key",
+				slog.Bool("authentication_failed", true),
+				slog.String("client_ip", clientIP),
+				slog.String("user_agent", r.UserAgent()),
+				slog.String("username", username),
+				slog.String("request_uri", r.URL.Path),
+			)
+			response.JSONUnauthorized(w, r)
+			return
+		}
+
 		slog.Info("[API] User authenticated successfully with the Basic HTTP Authentication",
 			slog.Bool("authentication_successful", true),
 			slog.String("client_ip", clientIP),

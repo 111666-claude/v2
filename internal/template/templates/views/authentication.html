@@ -39,6 +39,30 @@
     </fieldset>
 </form>
 {{ end }}
+{{ if and (not disableLocalAuth) .hasPassword }}
+<fieldset class="totp-settings">
+    <legend>{{ t "page.settings.totp.title" }}</legend>
+
+    {{ if .user.TOTPEnabled }}
+    <p class="totp-status totp-status-enabled">
+        <span class="totp-status-dot" aria-hidden="true"></span>{{ t "page.settings.totp.enabled" }}
+    </p>
+    <form method="post" autocomplete="off" action="{{ routePath "/authentication/totp/disable" }}"
+          data-totp-confirm="{{ t "page.settings.totp.disable_confirm" }}">
+        <input type="hidden" name="csrf" value="{{ .csrf }}">
+        <div class="buttons">
+            <button type="submit" class="button button-danger" data-label-loading="{{ t "form.submit.saving" }}">{{ t "page.settings.totp.disable" }}</button>
+        </div>
+    </form>
+    {{ else }}
+    <p>{{ t "page.settings.totp.description" }}</p>
+    <p class="totp-status totp-status-disabled">{{ t "page.settings.totp.disabled" }}</p>
+    <div class="buttons">
+        <a class="button button-primary" href="{{ routePath "/authentication/totp/setup" }}">{{ t "page.settings.totp.setup" }}</a>
+    </div>
+    {{ end }}
+</fieldset>
+{{ end }}
 {{ if and (not disableLocalAuth) (hasOAuth2Provider "google") }}
 <fieldset>
     <legend>{{ t "form.prefs.fieldset.google_authentication" }}</legend>
