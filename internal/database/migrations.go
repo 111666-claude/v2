@@ -1617,4 +1617,13 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Per-subscription override of the administrator-defined additional
+		// HTML sanitizer allow rules. An empty value means "inherit the
+		// global rules", which preserves the historical default behavior.
+		_, err = tx.Exec(`
+			ALTER TABLE feeds ADD COLUMN sanitizer_allow_rules text NOT NULL DEFAULT '';
+		`)
+		return err
+	},
 }

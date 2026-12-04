@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"miniflux.app/v2/internal/locale"
+	"miniflux.app/v2/internal/reader/sanitizer"
 	"miniflux.app/v2/internal/urllib"
 	"miniflux.app/v2/internal/validator"
 )
@@ -33,6 +34,7 @@ type SubscriptionForm struct {
 	IgnoreEntryUpdates          bool
 	FetchViaProxy               bool
 	AllowSelfSignedCertificates bool
+	SanitizerAllowRules         string
 }
 
 // Validate makes sure the form values locale.are valid.
@@ -81,6 +83,10 @@ func (s *SubscriptionForm) Validate() *locale.LocalizedError {
 		}
 	}
 
+	if _, err := sanitizer.ParseCustomHTMLRules(s.SanitizerAllowRules); err != nil {
+		return locale.NewLocalizedError("error.feed_invalid_sanitizer_rule")
+	}
+
 	return nil
 }
 
@@ -111,5 +117,6 @@ func NewSubscriptionForm(r *http.Request) *SubscriptionForm {
 		BlockFilterEntryRules:       r.FormValue("block_filter_entry_rules"),
 		DisableHTTP2:                r.FormValue("disable_http2") == "1",
 		ProxyURL:                    r.FormValue("proxy_url"),
+		SanitizerAllowRules:         r.FormValue("sanitizer_allow_rules"),
 	}
 }

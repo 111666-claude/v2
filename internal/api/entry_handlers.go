@@ -339,8 +339,23 @@ func (h *handler) updateEntryHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	feed, err := h.store.NewFeedQueryBuilder(loggedUserID).
+		WithFeedID(entry.FeedID).
+		GetFeed()
+	if err != nil {
+		response.JSONServerError(w, r, err)
+		return
+	}
+	if feed == nil {
+		response.JSONNotFound(w, r)
+		return
+	}
+
 	if entryUpdateRequest.Content != nil {
-		sanitizedContent := sanitizer.SanitizeHTML(entry.URL, *entryUpdateRequest.Content, &sanitizer.SanitizerOptions{OpenLinksInNewTab: user.OpenExternalLinksInNewTab})
+		sanitizedContent := sanitizer.SanitizeHTML(entry.URL, *entryUpdateRequest.Content, &sanitizer.SanitizerOptions{
+			OpenLinksInNewTab: user.OpenExternalLinksInNewTab,
+			CustomRules:       sanitizer.ResolveCustomHTMLRules(config.Opts.SanitizerAllowRules(), feed.SanitizerAllowRules),
+		})
 		entryUpdateRequest.Content = &sanitizedContent
 	}
 
@@ -366,12 +381,12 @@ func (h *handler) importFeedEntryHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	exists, err := h.store.FeedExists(userID, feedID)
+	feed, err := h.store.FeedByID(userID, feedID)
 	if err != nil {
 		response.JSONServerError(w, r, err)
 		return
 	}
-	if !exists {
+	if feed == nil {
 		response.JSONBadRequest(w, r, errors.New("feed does not exist"))
 		return
 	}
@@ -432,7 +447,10 @@ func (h *handler) importFeedEntryHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	if importRequest.Content != "" {
-		entry.Content = sanitizer.SanitizeHTML(entry.URL, importRequest.Content, &sanitizer.SanitizerOptions{OpenLinksInNewTab: user.OpenExternalLinksInNewTab})
+		entry.Content = sanitizer.SanitizeHTML(entry.URL, importRequest.Content, &sanitizer.SanitizerOptions{
+			OpenLinksInNewTab: user.OpenExternalLinksInNewTab,
+			CustomRules:       sanitizer.ResolveCustomHTMLRules(config.Opts.SanitizerAllowRules(), feed.SanitizerAllowRules),
+		})
 	}
 
 	if user.ShowReadingTime {

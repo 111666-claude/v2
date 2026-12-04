@@ -557,6 +557,12 @@ func NewConfigOptions() *configOptions {
 				rawValue:        "0",
 				valueType:       boolType,
 			},
+			"SANITIZER_ALLOW_RULES": {
+				parsedStringValue: "",
+				rawValue:          "",
+				valueType:         stringType,
+				validator:         validateSanitizerAllowRules,
+			},
 			"SCHEDULER_ENTRY_FREQUENCY_FACTOR": {
 				parsedIntValue: 1,
 				rawValue:       "1",
@@ -1000,6 +1006,21 @@ func (c *configOptions) Port() string {
 
 func (c *configOptions) RunMigrations() bool {
 	return c.options["RUN_MIGRATIONS"].parsedBoolValue
+}
+
+// SanitizerAllowRules returns the raw administrator-defined additional
+// sanitizer allow rules (one "tag.attr" rule per line). An empty string means
+// the sanitizer must behave exactly like older releases.
+func (c *configOptions) SanitizerAllowRules() string {
+	return c.options["SANITIZER_ALLOW_RULES"].parsedStringValue
+}
+
+// SetSanitizerAllowRules replaces the in-memory administrator-defined
+// sanitizer rules. It is intended for tests; production configuration is
+// parsed from the environment or configuration file.
+func (c *configOptions) SetSanitizerAllowRules(rawRules string) {
+	c.options["SANITIZER_ALLOW_RULES"].parsedStringValue = rawRules
+	c.options["SANITIZER_ALLOW_RULES"].rawValue = rawRules
 }
 
 func (c *configOptions) SetLogLevel(level string) {

@@ -648,6 +648,14 @@ Set to 1 to run database migrations.
 .IP
 Disabled by default.
 .TP
+.B SANITIZER_ALLOW_RULES
+Additional HTML tags and attributes the content sanitizer accepts on top of the built-in allow list.
+One rule per line, using the syntax \fBtag.attribute1,attribute2\fR, for example \fBcode.class\fR preserves syntax highlighting classes on code elements.
+Event handler attributes (any \fBon*\fR name), script URLs (\fBjavascript:\fR, \fBvbscript:\fR, \fBdata:\fR), blocked tags such as \fBscript\fR, \fBstyle\fR or \fBiframe\fR, and uncontrolled \fBstyle\fR declarations are always rejected, even when listed.
+Per-subscription overrides can narrow these rules; an invalid value prevents the application from starting.
+.IP
+Default is empty, which keeps the historical sanitizer behavior.
+.TP
 .B SCHEDULER_ENTRY_FREQUENCY_FACTOR
 Factor to increase refresh frequency for the entry frequency scheduler.
 .IP

@@ -138,6 +138,14 @@
                     </a>
                 </div>
                 <textarea id="form-keep-filter-rules" name="keep_filter_entry_rules" class="code-input" cols="40" rows="10" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off">{{ .form.KeepFilterEntryRules }}</textarea>
+
+                <div class="form-label-row">
+                    <label for="form-sanitizer-allow-rules">
+                        {{ t "form.feed.label.sanitizer_allow_rules" }}
+                    </label>
+                </div>
+                <textarea id="form-sanitizer-allow-rules" name="sanitizer_allow_rules" class="code-input code-input-autogrow" rows="2" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="code.class">{{ .form.SanitizerAllowRules }}</textarea>
+                <small>{{ t "form.feed.label.sanitizer_allow_rules_help" }}</small>
             </div>
         </details>
 

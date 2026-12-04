@@ -655,5 +655,8 @@
     ],
     "time_elapsed.yesterday": "ieri",
     "tooltip.keyboard_shortcuts": "Scorciatoia da tastiera: %s",
-    "tooltip.logged_user": "Autenticato come %s"
+    "tooltip.logged_user": "Autenticato come %s",
+    "error.feed_invalid_sanitizer_rule": "The HTML sanitizer rule is invalid (expected one rule per line, e.g. \"code.class\"). Event handlers, script URLs and blocked tags are not allowed.",
+    "form.feed.label.sanitizer_allow_rules": "Additional HTML Sanitizer Rules",
+    "form.feed.label.sanitizer_allow_rules_help": "One rule per line: tag.attribute (e.g. code.class). Leave empty to inherit the global rules."
 }

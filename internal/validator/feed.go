@@ -8,6 +8,7 @@ import (
 
 	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/model"
+	"miniflux.app/v2/internal/reader/sanitizer"
 	"miniflux.app/v2/internal/storage"
 	"miniflux.app/v2/internal/urllib"
 )
@@ -80,6 +81,10 @@ func ValidateFeedCreation(store *storage.Storage, userID int64, request *model.F
 
 	if request.ProxyURL != "" && !urllib.IsValidProxyURL(request.ProxyURL) {
 		return locale.NewLocalizedError("error.invalid_feed_proxy_url")
+	}
+
+	if _, err := sanitizer.ParseCustomHTMLRules(request.SanitizerAllowRules); err != nil {
+		return locale.NewLocalizedError("error.feed_invalid_sanitizer_rule")
 	}
 
 	return nil
@@ -178,6 +183,12 @@ func ValidateFeedModification(store *storage.Storage, userID, feedID int64, requ
 	if request.ProxyURL != nil && *request.ProxyURL != "" {
 		if !urllib.IsValidProxyURL(*request.ProxyURL) {
 			return locale.NewLocalizedError("error.invalid_feed_proxy_url")
+		}
+	}
+
+	if request.SanitizerAllowRules != nil {
+		if _, err := sanitizer.ParseCustomHTMLRules(*request.SanitizerAllowRules); err != nil {
+			return locale.NewLocalizedError("error.feed_invalid_sanitizer_rule")
 		}
 	}
 

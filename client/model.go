@@ -184,6 +184,7 @@ type Feed struct {
 	PushoverEnabled             bool      `json:"pushover_enabled"`
 	PushoverPriority            int       `json:"pushover_priority"`
 	Icon                        *FeedIcon `json:"icon"`
+	SanitizerAllowRules         string    `json:"sanitizer_allow_rules"`
 }
 
 // FeedCreationRequest represents the request to create a feed.
@@ -211,6 +212,7 @@ type FeedCreationRequest struct {
 	HideGlobally                bool   `json:"hide_globally"`
 	DisableHTTP2                bool   `json:"disable_http2"`
 	ProxyURL                    string `json:"proxy_url"`
+	SanitizerAllowRules         string `json:"sanitizer_allow_rules"`
 }
 
 // FeedModificationRequest represents the request to update a feed.
@@ -241,6 +243,7 @@ type FeedModificationRequest struct {
 	HideGlobally                *bool   `json:"hide_globally"`
 	DisableHTTP2                *bool   `json:"disable_http2"`
 	ProxyURL                    *string `json:"proxy_url"`
+	SanitizerAllowRules         *string `json:"sanitizer_allow_rules"`
 }
 
 // FeedIcon represents the feed icon.

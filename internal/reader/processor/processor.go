@@ -163,7 +163,7 @@ func ProcessFeedEntries(store *storage.Storage, feed *model.Feed, userID int64, 
 		}
 
 		// The sanitizer should always run at the end of the process to make sure unsafe HTML is filtered out.
-		entry.Content = sanitizer.SanitizeHTML(webpageBaseURL, entry.Content, &sanitizer.SanitizerOptions{OpenLinksInNewTab: user.OpenExternalLinksInNewTab})
+		entry.Content = sanitizer.SanitizeHTML(webpageBaseURL, entry.Content, sanitizerOptions(feed, user.OpenExternalLinksInNewTab))
 
 		updateEntryReadingTime(store, feed, entry, entryIsNew, user)
 
@@ -219,7 +219,19 @@ func ProcessEntryWebPage(feed *model.Feed, entry *model.Entry, user *model.User)
 	}
 
 	rewrite.ApplyContentRewriteRules(entry, entry.Feed.RewriteRules)
-	entry.Content = sanitizer.SanitizeHTML(webpageBaseURL, entry.Content, &sanitizer.SanitizerOptions{OpenLinksInNewTab: user.OpenExternalLinksInNewTab})
+	entry.Content = sanitizer.SanitizeHTML(webpageBaseURL, entry.Content, sanitizerOptions(feed, user.OpenExternalLinksInNewTab))
 
 	return nil
+}
+
+// sanitizerOptions builds the sanitizer options for a feed. The same option
+// set is used for the initial fetch and for full-text re-fetches so that a
+// configuration change can never re-introduce content that was stripped under
+// an older policy: every sanitization pass re-validates the raw content
+// against the current rules.
+func sanitizerOptions(feed *model.Feed, openLinksInNewTab bool) *sanitizer.SanitizerOptions {
+	return &sanitizer.SanitizerOptions{
+		OpenLinksInNewTab: openLinksInNewTab,
+		CustomRules:       sanitizer.ResolveCustomHTMLRules(config.Opts.SanitizerAllowRules(), feed.SanitizerAllowRules),
+	}
 }

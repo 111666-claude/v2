@@ -159,6 +159,12 @@ var (
 // SanitizerOptions holds options for the HTML sanitizer.
 type SanitizerOptions struct {
 	OpenLinksInNewTab bool
+
+	// CustomRules carries additional tag/attribute allow rules. It is built
+	// once per feed processing from the administrator-level rules and the
+	// optional per-subscription override, and is never derived from feed
+	// content. A nil value reproduces the historical, built-in-only behavior.
+	CustomRules *CustomHTMLRules
 }
 
 // SanitizeHTML takes raw HTML input and removes any disallowed tags and attributes.
@@ -198,6 +204,24 @@ func SanitizeHTML(baseURL, rawHTML string, sanitizerOptions *SanitizerOptions) s
 	}
 
 	return buffer.String()
+}
+
+// allowsCustomTag reports whether the custom rules enable a tag that is not
+// part of the built-in allow list.
+func (o *SanitizerOptions) allowsCustomTag(tag string) bool {
+	if o == nil {
+		return false
+	}
+	return o.CustomRules.IsTagAllowed(tag)
+}
+
+// allowsCustomAttribute reports whether the custom rules enable an attribute
+// for the given tag.
+func (o *SanitizerOptions) allowsCustomAttribute(tag, attribute string) bool {
+	if o == nil {
+		return false
+	}
+	return o.CustomRules.IsAttributeAllowed(tag, attribute)
 }
 
 func findAllowedIframeSourceDomain(iframeSourceURL string) (string, bool) {
@@ -251,8 +275,10 @@ func filterAndRenderHTML(buf *strings.Builder, n *html.Node, parsedBaseUrl *url.
 
 		_, ok := allowedHTMLTagsAndAttributes[tag]
 		if !ok {
-			// The tag isn't allowed, but we're still interested in its content
-			return filterAndRenderHTMLChildren(buf, n, parsedBaseUrl, sanitizerOptions)
+			if !sanitizerOptions.allowsCustomTag(tag) {
+				// The tag isn't allowed, but we're still interested in its content
+				return filterAndRenderHTMLChildren(buf, n, parsedBaseUrl, sanitizerOptions)
+			}
 		}
 
 		htmlAttributes, hasAllRequiredAttributes := sanitizeAttributes(parsedBaseUrl, tag, n.Attr, sanitizerOptions)
@@ -486,7 +512,14 @@ func sanitizeAttributes(parsedBaseUrl *url.URL, tagName string, attributes []htm
 	allowedAttributes := allowedHTMLTagsAndAttributes[tagName]
 
 	for _, attribute := range attributes {
-		if !slices.Contains(allowedAttributes, attribute.Key) {
+		if !slices.Contains(allowedAttributes, attribute.Key) && !sanitizerOptions.allowsCustomAttribute(tagName, attribute.Key) {
+			continue
+		}
+
+		// Custom attributes get value-level validation on top of the
+		// attribute-name checks performed when the rules were saved.
+		if !slices.Contains(allowedAttributes, attribute.Key) &&
+			!ValidateCustomAttributeValue(tagName, attribute.Key, attribute.Val) {
 			continue
 		}
 

@@ -673,5 +673,8 @@
     ],
     "time_elapsed.yesterday": "вчера",
     "tooltip.keyboard_shortcuts": "Сочетания клавиш: %s",
-    "tooltip.logged_user": "Авторизован как %s"
+    "tooltip.logged_user": "Авторизован как %s",
+    "error.feed_invalid_sanitizer_rule": "The HTML sanitizer rule is invalid (expected one rule per line, e.g. \"code.class\"). Event handlers, script URLs and blocked tags are not allowed.",
+    "form.feed.label.sanitizer_allow_rules": "Additional HTML Sanitizer Rules",
+    "form.feed.label.sanitizer_allow_rules_help": "One rule per line: tag.attribute (e.g. code.class). Leave empty to inherit the global rules."
 }
