@@ -82,6 +82,10 @@ func ValidateFeedCreation(store *storage.Storage, userID int64, request *model.F
 		return locale.NewLocalizedError("error.invalid_feed_proxy_url")
 	}
 
+	if validationErr := ValidateCustomHeaders(request.CustomHeaders); validationErr != nil {
+		return validationErr
+	}
+
 	return nil
 }
 
@@ -178,6 +182,12 @@ func ValidateFeedModification(store *storage.Storage, userID, feedID int64, requ
 	if request.ProxyURL != nil && *request.ProxyURL != "" {
 		if !urllib.IsValidProxyURL(*request.ProxyURL) {
 			return locale.NewLocalizedError("error.invalid_feed_proxy_url")
+		}
+	}
+
+	if request.CustomHeaders != nil {
+		if validationErr := ValidateCustomHeaders(*request.CustomHeaders); validationErr != nil {
+			return validationErr
 		}
 	}
 

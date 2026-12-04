@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"miniflux.app/v2/internal/config"
+	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/proxyrotator"
 	"miniflux.app/v2/internal/urllib"
 
@@ -50,6 +51,8 @@ type RequestBuilder struct {
 	headers            http.Header
 	cookie             string
 	cookieSiteHost     string
+	customHeaders      http.Header
+	customHeaderAnchor *url.URL
 	clientProxyURL     *url.URL
 	clientTimeout      time.Duration
 	useClientProxy     bool
@@ -74,6 +77,7 @@ func NewRequestBuilder() *RequestBuilder {
 func (r *RequestBuilder) Clone() *RequestBuilder {
 	clone := *r
 	clone.headers = r.headers.Clone()
+	clone.customHeaders = r.customHeaders.Clone()
 	return &clone
 }
 
@@ -116,6 +120,31 @@ func (r *RequestBuilder) WithCookie(cookie, siteURL string) *RequestBuilder {
 			r.cookieSiteHost = parsedSiteURL.Hostname()
 		}
 	}
+	return r
+}
+
+// WithCustomHeaders registers the per-feed custom request headers. Like the
+// configured Cookie, these headers are scoped to the website of siteURL (its
+// host or any host sharing its registrable domain) and are stripped when a
+// redirect leaves that site. Header values are treated as secrets: they are
+// redacted in the outgoing-request debug log.
+func (r *RequestBuilder) WithCustomHeaders(headers model.CustomHeaders, siteURL string) *RequestBuilder {
+	if len(headers) == 0 {
+		return r
+	}
+
+	r.customHeaders = make(http.Header, len(headers))
+	for _, header := range headers {
+		if header.Name == "" {
+			continue
+		}
+		r.customHeaders.Set(header.Name, header.Value)
+	}
+
+	if parsedSiteURL, err := url.Parse(siteURL); err == nil {
+		r.customHeaderAnchor = parsedSiteURL
+	}
+
 	return r
 }
 
@@ -292,12 +321,6 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 		Timeout: r.clientTimeout,
 	}
 
-	if r.withoutRedirects {
-		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-			return http.ErrUseLastResponse
-		}
-	}
-
 	routingTransport.transport = transport
 	client.Transport = routingTransport
 
@@ -309,6 +332,36 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 	req.Header = r.headers.Clone()
 	if r.cookie != "" && isSameSite(req.URL.Hostname(), r.cookieSiteHost) {
 		req.Header.Set("Cookie", r.cookie)
+	}
+
+	// Custom feed headers are credentials scoped to the feed's site. Do not
+	// attach them to an initial request aimed at another site (for example an
+	// entry page hosted elsewhere), and strip them when a redirect leaves
+	// that site.
+	customHeaderAnchor := r.customHeaderAnchor
+	if customHeaderAnchor == nil {
+		customHeaderAnchor = req.URL
+	}
+	if len(r.customHeaders) > 0 && credentialScopeAllows(customHeaderAnchor, req.URL) {
+		for headerName, values := range r.customHeaders {
+			req.Header[headerName] = slices.Clone(values)
+		}
+	}
+
+	switch {
+	case r.withoutRedirects:
+		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+	case len(r.customHeaders) > 0:
+		client.CheckRedirect = func(redirectReq *http.Request, via []*http.Request) error {
+			if !credentialScopeAllows(customHeaderAnchor, redirectReq.URL) {
+				for headerName := range r.customHeaders {
+					redirectReq.Header.Del(headerName)
+				}
+			}
+			return nil
+		}
 	}
 
 	if r.disableCompression {
@@ -328,7 +381,7 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 	slog.Debug("Making outgoing request", slog.Group("request",
 		slog.String("method", req.Method),
 		slog.String("url", req.URL.String()),
-		slog.Any("headers", redactedHeaders(req.Header)),
+		slog.Any("headers", r.redactedRequestHeaders(req.Header)),
 		slog.Bool("without_redirects", r.withoutRedirects),
 		slog.Bool("use_app_client_proxy", r.useClientProxy),
 		slog.String("client_proxy_url", clientProxyURLRedacted),
@@ -337,6 +390,20 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 	))
 
 	return client.Do(req)
+}
+
+// redactedRequestHeaders returns a copy of the request headers with credential
+// values replaced, for logging. Besides the well-known credential headers,
+// every per-feed custom header value is redacted because it may be a secret
+// (for example an X-Service-Token).
+func (r *RequestBuilder) redactedRequestHeaders(headers http.Header) http.Header {
+	redacted := redactedHeaders(headers)
+	for headerName := range r.customHeaders {
+		if redacted.Get(headerName) != "" {
+			redacted.Set(headerName, model.RedactedHeaderValue)
+		}
+	}
+	return redacted
 }
 
 // redactedHeaders returns a copy of headers with the credential values replaced, for logging.
@@ -348,6 +415,58 @@ func redactedHeaders(headers http.Header) http.Header {
 		}
 	}
 	return redacted
+}
+
+// credentialScopeAllows reports whether feed-scoped credentials (the custom
+// request headers) may be sent to dest. The rule mirrors the registrable
+// domain same-site check used for cookies: hosts sharing an eTLD+1 (for
+// example feeds.example.org and www.example.org) are the same site. IP
+// literals and single-label host names (such as 127.0.0.1 or localhost) are
+// treated as distinct services when the port differs, so credentials cannot
+// leak between two local HTTP servers listening on different ports.
+func credentialScopeAllows(anchor, dest *url.URL) bool {
+	if anchor == nil || dest == nil {
+		return false
+	}
+
+	anchorHost := strings.ToLower(anchor.Hostname())
+	destHost := strings.ToLower(dest.Hostname())
+	if anchorHost == "" || destHost == "" {
+		return false
+	}
+
+	anchorPort := normalizedCredentialPort(anchor)
+	destPort := normalizedCredentialPort(dest)
+
+	// Same authority (host and normalized port): always in scope.
+	if anchorHost == destHost && anchorPort == destPort {
+		return true
+	}
+
+	// Named domains may move between subdomains of the same registrable domain.
+	if net.ParseIP(anchorHost) == nil && net.ParseIP(destHost) == nil &&
+		strings.Contains(anchorHost, ".") && strings.Contains(destHost, ".") &&
+		isSameSite(destHost, anchorHost) {
+		return true
+	}
+
+	return false
+}
+
+// normalizedCredentialPort returns the explicit port, or the default port for
+// the URL scheme, so that http://host and http://host:80 compare equal.
+func normalizedCredentialPort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https", "wss":
+		return "443"
+	case "http", "ws":
+		return "80"
+	default:
+		return ""
+	}
 }
 
 // isSameSite reports whether host and siteHost are the same host, or share the

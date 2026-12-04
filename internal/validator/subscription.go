@@ -19,5 +19,9 @@ func ValidateSubscriptionDiscovery(request *model.SubscriptionDiscoveryRequest) 
 		return locale.NewLocalizedError("error.invalid_feed_proxy_url")
 	}
 
+	if validationErr := ValidateCustomHeaders(request.CustomHeaders); validationErr != nil {
+		return validationErr
+	}
+
 	return nil
 }

@@ -66,6 +66,7 @@ func CreateFeedFromSubscriptionDiscovery(store *storage.Storage, userID int64, f
 	subscription.Cookie = feedCreationRequest.Cookie
 	subscription.Username = feedCreationRequest.Username
 	subscription.Password = feedCreationRequest.Password
+	subscription.CustomHeaders = feedCreationRequest.CustomHeaders
 	subscription.Crawler = feedCreationRequest.Crawler
 	subscription.IgnoreEntryUpdates = feedCreationRequest.IgnoreEntryUpdates
 	subscription.Disabled = feedCreationRequest.Disabled
@@ -124,6 +125,7 @@ func CreateFeed(store *storage.Storage, userID int64, feedCreationRequest *model
 		WithUsernameAndPassword(feedCreationRequest.Username, feedCreationRequest.Password).
 		WithUserAgent(feedCreationRequest.UserAgent, config.Opts.HTTPClientUserAgent()).
 		WithCookie(feedCreationRequest.Cookie, feedCreationRequest.FeedURL).
+		WithCustomHeaders(feedCreationRequest.CustomHeaders, feedCreationRequest.FeedURL).
 		WithTimeout(config.Opts.HTTPClientTimeout()).
 		WithProxyRotator(proxyrotator.ProxyRotatorInstance).
 		WithCustomFeedProxyURL(feedCreationRequest.ProxyURL).
@@ -160,6 +162,7 @@ func CreateFeed(store *storage.Storage, userID int64, feedCreationRequest *model
 	subscription.Cookie = feedCreationRequest.Cookie
 	subscription.Username = feedCreationRequest.Username
 	subscription.Password = feedCreationRequest.Password
+	subscription.CustomHeaders = feedCreationRequest.CustomHeaders
 	subscription.Crawler = feedCreationRequest.Crawler
 	subscription.IgnoreEntryUpdates = feedCreationRequest.IgnoreEntryUpdates
 	subscription.Disabled = feedCreationRequest.Disabled
@@ -233,6 +236,7 @@ func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool
 		WithUsernameAndPassword(originalFeed.Username, originalFeed.Password).
 		WithUserAgent(originalFeed.UserAgent, config.Opts.HTTPClientUserAgent()).
 		WithCookie(originalFeed.Cookie, originalFeed.FeedURL).
+		WithCustomHeaders(originalFeed.CustomHeaders, originalFeed.FeedURL).
 		WithTimeout(config.Opts.HTTPClientTimeout()).
 		WithProxyRotator(proxyrotator.ProxyRotatorInstance).
 		WithCustomFeedProxyURL(originalFeed.ProxyURL).

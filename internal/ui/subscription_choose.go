@@ -56,6 +56,7 @@ func (h *handler) showChooseSubscriptionPage(w http.ResponseWriter, r *http.Requ
 		Cookie:                      subscriptionForm.Cookie,
 		Username:                    subscriptionForm.Username,
 		Password:                    subscriptionForm.Password,
+		CustomHeaders:               subscriptionForm.CustomHeaders,
 		ScraperRules:                subscriptionForm.ScraperRules,
 		RewriteRules:                subscriptionForm.RewriteRules,
 		UrlRewriteRules:             subscriptionForm.UrlRewriteRules,

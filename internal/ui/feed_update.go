@@ -9,6 +9,7 @@ import (
 	"miniflux.app/v2/internal/config"
 	"miniflux.app/v2/internal/http/request"
 	"miniflux.app/v2/internal/http/response"
+	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/ui/form"
 	"miniflux.app/v2/internal/ui/view"
@@ -53,6 +54,14 @@ func (h *handler) updateFeed(w http.ResponseWriter, r *http.Request) {
 	view.Set("countErrorFeeds", navMetadata.CountErrorFeeds)
 	view.Set("defaultUserAgent", config.Opts.HTTPClientUserAgent())
 	view.Set("hasProxyConfigured", config.Opts.HasHTTPClientProxyURLConfigured())
+
+	customHeaders, err := model.ParseCustomHeadersText(feedForm.CustomHeadersText)
+	if err != nil {
+		view.Set("errorMessage", locale.NewLocalizedError("error.invalid_custom_headers", err.Error()).Translate(loggedUser.Language))
+		view.HTML(w, r, "edit_feed")
+		return
+	}
+	feedForm.CustomHeaders = customHeaders
 
 	feedModificationRequest := &model.FeedModificationRequest{
 		FeedURL:               model.OptionalString(feedForm.FeedURL),

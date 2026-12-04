@@ -22,47 +22,48 @@ const (
 
 // Feed represents a feed in the application.
 type Feed struct {
-	ID                          int64     `json:"id"`
-	UserID                      int64     `json:"user_id"`
-	FeedURL                     string    `json:"feed_url"`
-	SiteURL                     string    `json:"site_url"`
-	Title                       string    `json:"title"`
-	Description                 string    `json:"description"`
-	Language                    string    `json:"language"`
-	CheckedAt                   time.Time `json:"checked_at"`
-	NextCheckAt                 time.Time `json:"next_check_at"`
-	EtagHeader                  string    `json:"etag_header"`
-	LastModifiedHeader          string    `json:"last_modified_header"`
-	ParsingErrorMsg             string    `json:"parsing_error_message"`
-	ParsingErrorCount           int       `json:"parsing_error_count"`
-	ScraperRules                string    `json:"scraper_rules"`
-	RewriteRules                string    `json:"rewrite_rules"`
-	BlocklistRules              string    `json:"blocklist_rules"`
-	KeeplistRules               string    `json:"keeplist_rules"`
-	BlockFilterEntryRules       string    `json:"block_filter_entry_rules"`
-	KeepFilterEntryRules        string    `json:"keep_filter_entry_rules"`
-	UrlRewriteRules             string    `json:"urlrewrite_rules"`
-	UserAgent                   string    `json:"user_agent"`
-	Cookie                      string    `json:"cookie"`
-	Username                    string    `json:"username"`
-	Password                    string    `json:"password"`
-	Disabled                    bool      `json:"disabled"`
-	NoMediaPlayer               bool      `json:"no_media_player"`
-	IgnoreHTTPCache             bool      `json:"ignore_http_cache"`
-	AllowSelfSignedCertificates bool      `json:"allow_self_signed_certificates"`
-	FetchViaProxy               bool      `json:"fetch_via_proxy"`
-	HideGlobally                bool      `json:"hide_globally"`
-	DisableHTTP2                bool      `json:"disable_http2"`
-	PushoverEnabled             bool      `json:"pushover_enabled"`
-	NtfyEnabled                 bool      `json:"ntfy_enabled"`
-	Crawler                     bool      `json:"crawler"`
-	IgnoreEntryUpdates          bool      `json:"ignore_entry_updates"`
-	AppriseServiceURLs          string    `json:"apprise_service_urls"`
-	WebhookURL                  string    `json:"webhook_url"`
-	NtfyPriority                int       `json:"ntfy_priority"`
-	NtfyTopic                   string    `json:"ntfy_topic"`
-	PushoverPriority            int       `json:"pushover_priority"`
-	ProxyURL                    string    `json:"proxy_url"`
+	ID                          int64         `json:"id"`
+	UserID                      int64         `json:"user_id"`
+	FeedURL                     string        `json:"feed_url"`
+	SiteURL                     string        `json:"site_url"`
+	Title                       string        `json:"title"`
+	Description                 string        `json:"description"`
+	Language                    string        `json:"language"`
+	CheckedAt                   time.Time     `json:"checked_at"`
+	NextCheckAt                 time.Time     `json:"next_check_at"`
+	EtagHeader                  string        `json:"etag_header"`
+	LastModifiedHeader          string        `json:"last_modified_header"`
+	ParsingErrorMsg             string        `json:"parsing_error_message"`
+	ParsingErrorCount           int           `json:"parsing_error_count"`
+	ScraperRules                string        `json:"scraper_rules"`
+	RewriteRules                string        `json:"rewrite_rules"`
+	BlocklistRules              string        `json:"blocklist_rules"`
+	KeeplistRules               string        `json:"keeplist_rules"`
+	BlockFilterEntryRules       string        `json:"block_filter_entry_rules"`
+	KeepFilterEntryRules        string        `json:"keep_filter_entry_rules"`
+	UrlRewriteRules             string        `json:"urlrewrite_rules"`
+	UserAgent                   string        `json:"user_agent"`
+	Cookie                      string        `json:"cookie"`
+	Username                    string        `json:"username"`
+	Password                    string        `json:"password"`
+	CustomHeaders               CustomHeaders `json:"custom_headers"`
+	Disabled                    bool          `json:"disabled"`
+	NoMediaPlayer               bool          `json:"no_media_player"`
+	IgnoreHTTPCache             bool          `json:"ignore_http_cache"`
+	AllowSelfSignedCertificates bool          `json:"allow_self_signed_certificates"`
+	FetchViaProxy               bool          `json:"fetch_via_proxy"`
+	HideGlobally                bool          `json:"hide_globally"`
+	DisableHTTP2                bool          `json:"disable_http2"`
+	PushoverEnabled             bool          `json:"pushover_enabled"`
+	NtfyEnabled                 bool          `json:"ntfy_enabled"`
+	Crawler                     bool          `json:"crawler"`
+	IgnoreEntryUpdates          bool          `json:"ignore_entry_updates"`
+	AppriseServiceURLs          string        `json:"apprise_service_urls"`
+	WebhookURL                  string        `json:"webhook_url"`
+	NtfyPriority                int           `json:"ntfy_priority"`
+	NtfyTopic                   string        `json:"ntfy_topic"`
+	PushoverPriority            int           `json:"pushover_priority"`
+	ProxyURL                    string        `json:"proxy_url"`
 
 	// Non-persisted attributes
 	Category *Category `json:"category,omitempty"`
@@ -151,29 +152,50 @@ func (f *Feed) ScheduleNextCheck(weeklyCount int, refreshDelay time.Duration) ti
 
 // FeedCreationRequest represents the request to create a feed.
 type FeedCreationRequest struct {
-	FeedURL                     string `json:"feed_url"`
-	CategoryID                  int64  `json:"category_id"`
-	UserAgent                   string `json:"user_agent"`
-	Cookie                      string `json:"cookie"`
-	Username                    string `json:"username"`
-	Password                    string `json:"password"`
-	Crawler                     bool   `json:"crawler"`
-	IgnoreEntryUpdates          bool   `json:"ignore_entry_updates"`
-	Disabled                    bool   `json:"disabled"`
-	NoMediaPlayer               bool   `json:"no_media_player"`
-	IgnoreHTTPCache             bool   `json:"ignore_http_cache"`
-	AllowSelfSignedCertificates bool   `json:"allow_self_signed_certificates"`
-	FetchViaProxy               bool   `json:"fetch_via_proxy"`
-	HideGlobally                bool   `json:"hide_globally"`
-	DisableHTTP2                bool   `json:"disable_http2"`
-	ScraperRules                string `json:"scraper_rules"`
-	RewriteRules                string `json:"rewrite_rules"`
-	BlocklistRules              string `json:"blocklist_rules"`
-	KeeplistRules               string `json:"keeplist_rules"`
-	BlockFilterEntryRules       string `json:"block_filter_entry_rules"`
-	KeepFilterEntryRules        string `json:"keep_filter_entry_rules"`
-	UrlRewriteRules             string `json:"urlrewrite_rules"`
-	ProxyURL                    string `json:"proxy_url"`
+	FeedURL       string        `json:"feed_url"`
+	CategoryID    int64         `json:"category_id"`
+	UserAgent     string        `json:"user_agent"`
+	Cookie        string        `json:"cookie"`
+	Username      string        `json:"username"`
+	Password      string        `json:"password"`
+	CustomHeaders CustomHeaders `json:"custom_headers"`
+	// Alternative JSON keys accepted for compatibility with API clients
+	// that name the feature differently. The canonical field is custom_headers.
+	Headers                     CustomHeaders `json:"headers"`
+	RequestHeaders              CustomHeaders `json:"request_headers"`
+	HTTPHeaders                 CustomHeaders `json:"http_headers"`
+	Crawler                     bool          `json:"crawler"`
+	IgnoreEntryUpdates          bool          `json:"ignore_entry_updates"`
+	Disabled                    bool          `json:"disabled"`
+	NoMediaPlayer               bool          `json:"no_media_player"`
+	IgnoreHTTPCache             bool          `json:"ignore_http_cache"`
+	AllowSelfSignedCertificates bool          `json:"allow_self_signed_certificates"`
+	FetchViaProxy               bool          `json:"fetch_via_proxy"`
+	HideGlobally                bool          `json:"hide_globally"`
+	DisableHTTP2                bool          `json:"disable_http2"`
+	ScraperRules                string        `json:"scraper_rules"`
+	RewriteRules                string        `json:"rewrite_rules"`
+	BlocklistRules              string        `json:"blocklist_rules"`
+	KeeplistRules               string        `json:"keeplist_rules"`
+	BlockFilterEntryRules       string        `json:"block_filter_entry_rules"`
+	KeepFilterEntryRules        string        `json:"keep_filter_entry_rules"`
+	UrlRewriteRules             string        `json:"urlrewrite_rules"`
+	ProxyURL                    string        `json:"proxy_url"`
+}
+
+// EffectiveCustomHeaders returns the configured custom headers, falling back
+// to the accepted JSON aliases (headers, request_headers, http_headers) when
+// the canonical custom_headers field is empty.
+func (r *FeedCreationRequest) EffectiveCustomHeaders() CustomHeaders {
+	if len(r.CustomHeaders) > 0 {
+		return r.CustomHeaders
+	}
+	for _, alias := range []CustomHeaders{r.Headers, r.RequestHeaders, r.HTTPHeaders} {
+		if len(alias) > 0 {
+			return alias
+		}
+	}
+	return nil
 }
 
 type FeedCreationRequestFromSubscriptionDiscovery struct {
@@ -186,32 +208,52 @@ type FeedCreationRequestFromSubscriptionDiscovery struct {
 
 // FeedModificationRequest represents the request to update a feed.
 type FeedModificationRequest struct {
-	FeedURL                     *string `json:"feed_url"`
-	SiteURL                     *string `json:"site_url"`
-	Title                       *string `json:"title"`
-	Description                 *string `json:"description"`
-	ScraperRules                *string `json:"scraper_rules"`
-	RewriteRules                *string `json:"rewrite_rules"`
-	BlocklistRules              *string `json:"blocklist_rules"`
-	UrlRewriteRules             *string `json:"urlrewrite_rules"`
-	KeeplistRules               *string `json:"keeplist_rules"`
-	BlockFilterEntryRules       *string `json:"block_filter_entry_rules"`
-	KeepFilterEntryRules        *string `json:"keep_filter_entry_rules"`
-	Crawler                     *bool   `json:"crawler"`
-	IgnoreEntryUpdates          *bool   `json:"ignore_entry_updates"`
-	UserAgent                   *string `json:"user_agent"`
-	Cookie                      *string `json:"cookie"`
-	Username                    *string `json:"username"`
-	Password                    *string `json:"password"`
-	CategoryID                  *int64  `json:"category_id"`
-	Disabled                    *bool   `json:"disabled"`
-	NoMediaPlayer               *bool   `json:"no_media_player"`
-	IgnoreHTTPCache             *bool   `json:"ignore_http_cache"`
-	AllowSelfSignedCertificates *bool   `json:"allow_self_signed_certificates"`
-	FetchViaProxy               *bool   `json:"fetch_via_proxy"`
-	HideGlobally                *bool   `json:"hide_globally"`
-	DisableHTTP2                *bool   `json:"disable_http2"`
-	ProxyURL                    *string `json:"proxy_url"`
+	FeedURL               *string        `json:"feed_url"`
+	SiteURL               *string        `json:"site_url"`
+	Title                 *string        `json:"title"`
+	Description           *string        `json:"description"`
+	ScraperRules          *string        `json:"scraper_rules"`
+	RewriteRules          *string        `json:"rewrite_rules"`
+	BlocklistRules        *string        `json:"blocklist_rules"`
+	UrlRewriteRules       *string        `json:"urlrewrite_rules"`
+	KeeplistRules         *string        `json:"keeplist_rules"`
+	BlockFilterEntryRules *string        `json:"block_filter_entry_rules"`
+	KeepFilterEntryRules  *string        `json:"keep_filter_entry_rules"`
+	Crawler               *bool          `json:"crawler"`
+	IgnoreEntryUpdates    *bool          `json:"ignore_entry_updates"`
+	UserAgent             *string        `json:"user_agent"`
+	Cookie                *string        `json:"cookie"`
+	Username              *string        `json:"username"`
+	Password              *string        `json:"password"`
+	CustomHeaders         *CustomHeaders `json:"custom_headers"`
+	// Alternative JSON keys accepted on update for compatibility.
+	Headers                     *CustomHeaders `json:"headers"`
+	RequestHeaders              *CustomHeaders `json:"request_headers"`
+	HTTPHeaders                 *CustomHeaders `json:"http_headers"`
+	CategoryID                  *int64         `json:"category_id"`
+	Disabled                    *bool          `json:"disabled"`
+	NoMediaPlayer               *bool          `json:"no_media_player"`
+	IgnoreHTTPCache             *bool          `json:"ignore_http_cache"`
+	AllowSelfSignedCertificates *bool          `json:"allow_self_signed_certificates"`
+	FetchViaProxy               *bool          `json:"fetch_via_proxy"`
+	HideGlobally                *bool          `json:"hide_globally"`
+	DisableHTTP2                *bool          `json:"disable_http2"`
+	ProxyURL                    *string        `json:"proxy_url"`
+}
+
+// EffectiveCustomHeaders returns the custom headers carried by the update
+// request, including the accepted JSON aliases. It returns nil when none of
+// the header fields was provided.
+func (f *FeedModificationRequest) EffectiveCustomHeaders() *CustomHeaders {
+	if f.CustomHeaders != nil {
+		return f.CustomHeaders
+	}
+	for _, alias := range []*CustomHeaders{f.Headers, f.RequestHeaders, f.HTTPHeaders} {
+		if alias != nil {
+			return alias
+		}
+	}
+	return nil
 }
 
 // Patch updates a feed with modified values.
@@ -282,6 +324,10 @@ func (f *FeedModificationRequest) Patch(feed *Feed) {
 
 	if f.Password != nil {
 		feed.Password = *f.Password
+	}
+
+	if f.CustomHeaders != nil {
+		feed.CustomHeaders = *f.CustomHeaders
 	}
 
 	if f.CategoryID != nil && *f.CategoryID > 0 {

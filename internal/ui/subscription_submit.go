@@ -66,6 +66,7 @@ func (h *handler) submitSubscription(w http.ResponseWriter, r *http.Request) {
 		WithUserAgent(subscriptionForm.UserAgent, config.Opts.HTTPClientUserAgent()).
 		WithCookie(subscriptionForm.Cookie, subscriptionForm.URL).
 		WithUsernameAndPassword(subscriptionForm.Username, subscriptionForm.Password).
+		WithCustomHeaders(subscriptionForm.CustomHeaders, subscriptionForm.URL).
 		IgnoreTLSErrors(subscriptionForm.AllowSelfSignedCertificates).
 		DisableHTTP2(subscriptionForm.DisableHTTP2)
 
@@ -103,6 +104,7 @@ func (h *handler) submitSubscription(w http.ResponseWriter, r *http.Request) {
 				Cookie:                      subscriptionForm.Cookie,
 				Username:                    subscriptionForm.Username,
 				Password:                    subscriptionForm.Password,
+				CustomHeaders:               subscriptionForm.CustomHeaders,
 				ScraperRules:                subscriptionForm.ScraperRules,
 				RewriteRules:                subscriptionForm.RewriteRules,
 				UrlRewriteRules:             subscriptionForm.UrlRewriteRules,
@@ -134,6 +136,7 @@ func (h *handler) submitSubscription(w http.ResponseWriter, r *http.Request) {
 			Cookie:                      subscriptionForm.Cookie,
 			Username:                    subscriptionForm.Username,
 			Password:                    subscriptionForm.Password,
+			CustomHeaders:               subscriptionForm.CustomHeaders,
 			ScraperRules:                subscriptionForm.ScraperRules,
 			RewriteRules:                subscriptionForm.RewriteRules,
 			UrlRewriteRules:             subscriptionForm.UrlRewriteRules,

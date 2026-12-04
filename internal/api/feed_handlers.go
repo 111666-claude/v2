@@ -47,6 +47,9 @@ func (h *handler) createFeedHandler(w http.ResponseWriter, r *http.Request) {
 		feedCreationRequest.CategoryID = category.ID
 	}
 
+	// Accept the canonical custom_headers field and common JSON aliases.
+	feedCreationRequest.CustomHeaders = feedCreationRequest.EffectiveCustomHeaders()
+
 	if validationErr := validator.ValidateFeedCreation(h.store, userID, &feedCreationRequest); validationErr != nil {
 		response.JSONBadRequest(w, r, validationErr.Error())
 		return
@@ -128,6 +131,11 @@ func (h *handler) updateFeedHandler(w http.ResponseWriter, r *http.Request) {
 	if err := json_parser.NewDecoder(r.Body).Decode(&feedModificationRequest); err != nil {
 		response.JSONBadRequest(w, r, err)
 		return
+	}
+
+	// Accept the canonical custom_headers field and common JSON aliases.
+	if feedModificationRequest.CustomHeaders == nil {
+		feedModificationRequest.CustomHeaders = feedModificationRequest.EffectiveCustomHeaders()
 	}
 
 	userID := request.UserID(r)

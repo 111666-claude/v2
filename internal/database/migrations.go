@@ -1590,4 +1590,11 @@ var migrations = [...]func(tx *sql.Tx) error{
 		_, err = tx.Exec(sql)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Per-feed custom HTTP request headers, stored as a canonical
+		// "Name: Value" text block (one header per line). The column defaults
+		// to an empty string so existing subscriptions keep their behavior.
+		_, err = tx.Exec(`ALTER TABLE feeds ADD COLUMN custom_headers text not null default ''`)
+		return err
+	},
 }

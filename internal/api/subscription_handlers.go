@@ -24,6 +24,9 @@ func (h *handler) discoverSubscriptionsHandler(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Accept the canonical custom_headers field and common JSON aliases.
+	subscriptionDiscoveryRequest.CustomHeaders = subscriptionDiscoveryRequest.EffectiveCustomHeaders()
+
 	if validationErr := validator.ValidateSubscriptionDiscovery(&subscriptionDiscoveryRequest); validationErr != nil {
 		response.JSONBadRequest(w, r, validationErr.Error())
 		return
@@ -46,6 +49,7 @@ func (h *handler) discoverSubscriptionsHandler(w http.ResponseWriter, r *http.Re
 		WithUserAgent(subscriptionDiscoveryRequest.UserAgent, config.Opts.HTTPClientUserAgent()).
 		WithCookie(subscriptionDiscoveryRequest.Cookie, subscriptionDiscoveryRequest.URL).
 		WithUsernameAndPassword(subscriptionDiscoveryRequest.Username, subscriptionDiscoveryRequest.Password).
+		WithCustomHeaders(subscriptionDiscoveryRequest.CustomHeaders, subscriptionDiscoveryRequest.URL).
 		IgnoreTLSErrors(subscriptionDiscoveryRequest.AllowSelfSignedCertificates).
 		DisableHTTP2(subscriptionDiscoveryRequest.DisableHTTP2)
 

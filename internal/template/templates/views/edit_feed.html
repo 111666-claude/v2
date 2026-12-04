@@ -103,6 +103,10 @@
             <label for="form-cookie">{{ t "form.feed.label.cookie" }}</label>
             <input type="text" name="cookie" id="form-cookie" value="{{ .form.Cookie }}" spellcheck="false">
 
+            <label for="form-custom-headers">{{ t "form.feed.label.custom_headers" }}</label>
+            <textarea name="custom_headers" id="form-custom-headers" class="code-input code-input-autogrow" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="X-Service-Token: your-secret-token">{{ .form.CustomHeadersText }}</textarea>
+            <small class="form-help">{{ t "form.feed.help.custom_headers" }}</small>
+
             <label><input type="checkbox" name="crawler" value="1" {{ if .form.Crawler }}checked{{ end }}> {{ t "form.feed.label.crawler" }}</label>
             <label><input type="checkbox" name="ignore_entry_updates" value="1" {{ if .form.IgnoreEntryUpdates }}checked{{ end }}> {{ t "form.feed.label.ignore_entry_updates" }}</label>
             <label><input type="checkbox" name="ignore_http_cache" value="1" {{ if .form.IgnoreHTTPCache }}checked{{ end }}> {{ t "form.feed.label.ignore_http_cache" }}</label>

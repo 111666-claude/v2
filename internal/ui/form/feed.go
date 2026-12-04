@@ -28,6 +28,8 @@ type FeedForm struct {
 	CategoryID                  int64
 	Username                    string
 	Password                    string
+	CustomHeadersText           string
+	CustomHeaders               model.CustomHeaders
 	AppriseServiceURLs          string
 	WebhookURL                  string
 	IgnoreHTTPCache             bool
@@ -73,6 +75,7 @@ func (f FeedForm) Merge(feed *model.Feed) *model.Feed {
 	feed.ParsingErrorMsg = ""
 	feed.Username = f.Username
 	feed.Password = f.Password
+	feed.CustomHeaders = f.CustomHeaders
 	feed.IgnoreHTTPCache = f.IgnoreHTTPCache
 	feed.AllowSelfSignedCertificates = f.AllowSelfSignedCertificates
 	feed.FetchViaProxy = f.FetchViaProxy
@@ -127,6 +130,7 @@ func NewFeedForm(r *http.Request) *FeedForm {
 		CategoryID:                  int64(categoryID),
 		Username:                    r.FormValue("feed_username"),
 		Password:                    r.FormValue("feed_password"),
+		CustomHeadersText:           r.FormValue("custom_headers"),
 		IgnoreHTTPCache:             r.FormValue("ignore_http_cache") == "1",
 		AllowSelfSignedCertificates: r.FormValue("allow_self_signed_certificates") == "1",
 		FetchViaProxy:               r.FormValue("fetch_via_proxy") == "1",

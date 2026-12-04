@@ -29,6 +29,7 @@ func (c *iconChecker) UpdateOrCreateFeedIcon() {
 	requestBuilder := fetcher.NewRequestBuilder().
 		WithUserAgent(c.feed.UserAgent, config.Opts.HTTPClientUserAgent()).
 		WithCookie(c.feed.Cookie, c.feed.FeedURL).
+		WithCustomHeaders(c.feed.CustomHeaders, c.feed.FeedURL).
 		WithTimeout(config.Opts.HTTPClientTimeout()).
 		WithProxyRotator(proxyrotator.ProxyRotatorInstance).
 		WithCustomFeedProxyURL(c.feed.ProxyURL).

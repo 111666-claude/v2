@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"miniflux.app/v2/internal/locale"
+	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/urllib"
 	"miniflux.app/v2/internal/validator"
 )
@@ -20,6 +21,8 @@ type SubscriptionForm struct {
 	Cookie                      string
 	Username                    string
 	Password                    string
+	CustomHeadersText           string
+	CustomHeaders               model.CustomHeaders
 	ScraperRules                string
 	RewriteRules                string
 	UrlRewriteRules             string
@@ -44,6 +47,12 @@ func (s *SubscriptionForm) Validate() *locale.LocalizedError {
 	if !urllib.IsAbsoluteURL(s.URL) {
 		return locale.NewLocalizedError("error.invalid_feed_url")
 	}
+
+	customHeaders, err := model.ParseCustomHeadersText(s.CustomHeadersText)
+	if err != nil {
+		return locale.NewLocalizedError("error.invalid_custom_headers", err.Error())
+	}
+	s.CustomHeaders = customHeaders
 
 	if !validator.IsValidRegex(s.BlocklistRules) {
 		return locale.NewLocalizedError("error.feed_invalid_blocklist_rule")
@@ -102,6 +111,7 @@ func NewSubscriptionForm(r *http.Request) *SubscriptionForm {
 		Cookie:                      r.FormValue("cookie"),
 		Username:                    r.FormValue("feed_username"),
 		Password:                    r.FormValue("feed_password"),
+		CustomHeadersText:           r.FormValue("custom_headers"),
 		ScraperRules:                r.FormValue("scraper_rules"),
 		RewriteRules:                r.FormValue("rewrite_rules"),
 		UrlRewriteRules:             r.FormValue("urlrewrite_rules"),
