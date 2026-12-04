@@ -367,9 +367,10 @@ func (s *Storage) RefreshFeedEntries(userID, feedID int64, entries model.Entries
 	return newEntries, nil
 }
 
-// ArchiveEntries deletes entries older than the given interval and records tombstones so they are not re-ingested.
-func (s *Storage) ArchiveEntries(status string, interval time.Duration, limit int) (int64, error) {
-	if interval < 0 || limit <= 0 {
+// ArchiveEntries deletes entries created before the given time and records tombstones so they are not re-ingested.
+// When onlyNotified is true, only entries already announced to the cleanup webhook are deleted.
+func (s *Storage) ArchiveEntries(status string, olderThan time.Time, limit int, onlyNotified bool) (int64, error) {
+	if limit <= 0 {
 		return 0, nil
 	}
 
@@ -381,7 +382,8 @@ func (s *Storage) ArchiveEntries(status string, interval time.Duration, limit in
 				status=$1 AND
 				starred is false AND
 				share_code='' AND
-				created_at < now() - $2::interval
+				created_at < $2 AND
+				($4::bool = false OR archive_webhook_notified_at IS NOT NULL)
 			ORDER BY created_at ASC
 			FOR UPDATE SKIP LOCKED
 			LIMIT $3
@@ -396,9 +398,7 @@ func (s *Storage) ArchiveEntries(status string, interval time.Duration, limit in
 		ON CONFLICT (feed_id, hash) DO NOTHING
 	`
 
-	days := max(int(interval/(24*time.Hour)), 1)
-
-	result, err := s.db.Exec(query, status, fmt.Sprintf("%d days", days), limit)
+	result, err := s.db.Exec(query, status, olderThan, limit, onlyNotified)
 	if err != nil {
 		return 0, fmt.Errorf(`store: unable to archive %s entries: %v`, status, err)
 	}
@@ -409,6 +409,67 @@ func (s *Storage) ArchiveEntries(status string, interval time.Duration, limit in
 	}
 
 	return count, nil
+}
+
+// EntriesPendingCleanupWebhook returns the entries eligible for archival that have not been
+// announced to the cleanup webhook yet, oldest first.
+func (s *Storage) EntriesPendingCleanupWebhook(status string, olderThan time.Time, limit int) (model.Entries, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+
+	query := `
+		SELECT id, user_id, feed_id, title, url
+		FROM entries
+		WHERE
+			status=$1 AND
+			starred is false AND
+			share_code='' AND
+			created_at < $2 AND
+			archive_webhook_notified_at IS NULL
+		ORDER BY created_at ASC
+		LIMIT $3
+	`
+
+	rows, err := s.db.Query(query, status, olderThan, limit)
+	if err != nil {
+		return nil, fmt.Errorf(`store: unable to fetch entries pending cleanup webhook notification: %v`, err)
+	}
+	defer rows.Close()
+
+	entries := make(model.Entries, 0, limit)
+	for rows.Next() {
+		var entry model.Entry
+		if err := rows.Scan(&entry.ID, &entry.UserID, &entry.FeedID, &entry.Title, &entry.URL); err != nil {
+			return nil, fmt.Errorf(`store: unable to fetch entry pending cleanup webhook notification: %v`, err)
+		}
+		entries = append(entries, &entry)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf(`store: unable to fetch entries pending cleanup webhook notification: %v`, err)
+	}
+
+	return entries, nil
+}
+
+// MarkEntriesCleanupWebhookNotified records that the given entries have been announced to the
+// cleanup webhook, so they are eligible for deletion and never announced again.
+func (s *Storage) MarkEntriesCleanupWebhookNotified(entryIDs []int64, notifiedAt time.Time) error {
+	if len(entryIDs) == 0 {
+		return nil
+	}
+
+	query := `
+		UPDATE entries
+		SET archive_webhook_notified_at=$2
+		WHERE id=ANY($1) AND archive_webhook_notified_at IS NULL
+	`
+	if _, err := s.db.Exec(query, pq.Array(entryIDs), notifiedAt); err != nil {
+		return fmt.Errorf(`store: unable to mark entries as notified to the cleanup webhook: %v`, err)
+	}
+
+	return nil
 }
 
 // SetEntriesStatus update the status of the given list of entries.

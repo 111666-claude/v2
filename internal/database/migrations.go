@@ -1590,4 +1590,13 @@ var migrations = [...]func(tx *sql.Tx) error{
 		_, err = tx.Exec(sql)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Records when an entry was announced to the cleanup webhook so that
+		// repeated cleanup runs never send the same entry twice and only
+		// announced entries are deleted.
+		_, err = tx.Exec(`
+			ALTER TABLE entries ADD COLUMN archive_webhook_notified_at timestamp with time zone;
+		`)
+		return err
+	},
 }

@@ -141,6 +141,16 @@ func NewConfigOptions() *configOptions {
 				rawValue:       "180",
 				valueType:      dayType,
 			},
+			"CLEANUP_ARCHIVE_WEBHOOK_SECRET": {
+				parsedStringValue: "",
+				rawValue:          "",
+				valueType:         stringType,
+			},
+			"CLEANUP_ARCHIVE_WEBHOOK_URL": {
+				parsedStringValue: "",
+				rawValue:          "",
+				valueType:         stringType,
+			},
 			"CLEANUP_FREQUENCY_HOURS": {
 				parsedDuration: time.Hour * 24,
 				rawValue:       "24",
@@ -698,6 +708,14 @@ func (c *configOptions) CleanupArchiveReadInterval() time.Duration {
 
 func (c *configOptions) CleanupArchiveUnreadInterval() time.Duration {
 	return c.options["CLEANUP_ARCHIVE_UNREAD_DAYS"].parsedDuration
+}
+
+func (c *configOptions) CleanupArchiveWebhookSecret() string {
+	return c.options["CLEANUP_ARCHIVE_WEBHOOK_SECRET"].parsedStringValue
+}
+
+func (c *configOptions) CleanupArchiveWebhookURL() string {
+	return c.options["CLEANUP_ARCHIVE_WEBHOOK_URL"].parsedStringValue
 }
 
 func (c *configOptions) CleanupFrequency() time.Duration {

@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	NewEntriesEventType = "new_entries"
-	SaveEntryEventType  = "save_entry"
+	NewEntriesEventType   = "new_entries"
+	SaveEntryEventType    = "save_entry"
+	EntryCleanupEventType = "entry_cleanup"
 )
 
 type Client struct {
@@ -61,6 +62,19 @@ func (c *Client) SendSaveEntryWebhookEvent(entry *model.Entry) error {
 				Title:      entry.Feed.Title,
 				CheckedAt:  entry.Feed.CheckedAt,
 			},
+		},
+	})
+}
+
+// SendEntryCleanupWebhookEvent announces an entry that the cleanup job is about to delete.
+func (c *Client) SendEntryCleanupWebhookEvent(entry *model.Entry) error {
+	return c.makeRequest(EntryCleanupEventType, &WebhookEntryCleanupEvent{
+		EventType: EntryCleanupEventType,
+		Entry: &WebhookCleanupEntry{
+			ID:     entry.ID,
+			UserID: entry.UserID,
+			Title:  entry.Title,
+			URL:    entry.URL,
 		},
 	})
 }
@@ -185,4 +199,17 @@ type WebhookNewEntriesEvent struct {
 type WebhookSaveEntryEvent struct {
 	EventType string        `json:"event_type"`
 	Entry     *WebhookEntry `json:"entry"`
+}
+
+// WebhookCleanupEntry identifies an entry about to be deleted by the cleanup job.
+type WebhookCleanupEntry struct {
+	ID     int64  `json:"id"`
+	UserID int64  `json:"user_id"`
+	Title  string `json:"title"`
+	URL    string `json:"url"`
+}
+
+type WebhookEntryCleanupEvent struct {
+	EventType string               `json:"event_type"`
+	Entry     *WebhookCleanupEntry `json:"entry"`
 }

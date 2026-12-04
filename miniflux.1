@@ -208,6 +208,22 @@ Set to \-1 to disable automatic archiving of unread entries.
 .IP
 Default is 180 days.
 .TP
+.B CLEANUP_ARCHIVE_WEBHOOK_URL
+URL of a webhook endpoint notified before the cleanup job deletes an entry.
+.IP
+Each eligible entry is announced once with an \fBentry_cleanup\fR event
+carrying the entry ID, user ID, title, and URL. Only successfully announced
+entries are deleted; entries whose announcement fails are kept and retried on
+the next cleanup run, and announced entries are never sent again.
+.IP
+Default is empty (disabled).
+.TP
+.B CLEANUP_ARCHIVE_WEBHOOK_SECRET
+Secret used to sign cleanup webhook requests with an HMAC-SHA256 signature
+sent in the \fBX-Miniflux-Signature\fR header.
+.IP
+Default is empty.
+.TP
 .B CLEANUP_FREQUENCY_HOURS
 Interval in hours between cleanup jobs
 (remove old sessions and archive entries).
