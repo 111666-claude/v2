@@ -111,6 +111,28 @@ func (e *EntryQueryBuilder) BeforeEntryID(entryID int64) *EntryQueryBuilder {
 	return e
 }
 
+// BeforePublishedCursor adds the keyset pagination predicate for an ordering of
+// "published_at DESC, id DESC". The cursor pair is the last row of the previous
+// page; the condition selects rows strictly older than that pair. The composite
+// predicate keeps every tie (identical publication timestamps) in a deterministic
+// order, unlike two independent "published_at < ?" and "id < ?" filters, so
+// pages never skip or duplicate entries while the unread set changes.
+func (e *EntryQueryBuilder) BeforePublishedCursor(publishedAt time.Time, entryID int64) *EntryQueryBuilder {
+	if publishedAt.IsZero() || entryID == 0 {
+		return e
+	}
+
+	publishedArg := len(e.args) + 1
+	entryArg := len(e.args) + 2
+	e.conditions = append(e.conditions, fmt.Sprintf(
+		"(e.published_at < $%[1]d OR (e.published_at = $%[1]d AND e.id < $%[2]d))",
+		publishedArg,
+		entryArg,
+	))
+	e.args = append(e.args, publishedAt, entryID)
+	return e
+}
+
 // AfterEntryID adds a condition > entryID.
 func (e *EntryQueryBuilder) AfterEntryID(entryID int64) *EntryQueryBuilder {
 	if entryID != 0 {

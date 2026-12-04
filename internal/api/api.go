@@ -56,6 +56,10 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("GET /v1/feeds/{feedID}/entries/{entryID}", handler.getFeedEntryHandler)
 	mux.HandleFunc("GET /v1/entries/ids", handler.getEntryIDsHandler)
 	mux.HandleFunc("GET /v1/entries", handler.getEntriesHandler)
+	// Authenticated RSS/Atom aggregation of the user's unread entries.
+	mux.HandleFunc("GET /v1/unread/feed", handler.unreadFeedHandler)
+	mux.HandleFunc("GET /v1/unread/rss", handler.unreadRSSFeedHandler)
+	mux.HandleFunc("GET /v1/unread/atom", handler.unreadAtomFeedHandler)
 	mux.HandleFunc("PUT /v1/entries", handler.setEntryStatusAndStarredHandler)
 	mux.HandleFunc("GET /v1/entries/{entryID}", handler.getEntryHandler)
 	mux.HandleFunc("PUT /v1/entries/{entryID}", handler.updateEntryHandler)
