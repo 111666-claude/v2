@@ -655,5 +655,8 @@
     ],
     "time_elapsed.yesterday": "dün",
     "tooltip.keyboard_shortcuts": "Klavye Kısayolu: %s",
-    "tooltip.logged_user": "%s olarak giriş yapıldı"
+    "tooltip.logged_user": "%s olarak giriş yapıldı",
+    "error.feed_invalid_keep_articles": "The article retention count must be 0 or a positive integer.",
+    "form.feed.label.keep_articles": "Maximum number of articles to keep per subscription",
+    "form.feed.help.keep_articles": "When set to a positive number, the cleanup task deletes the oldest read and unstarred articles beyond this count. Unread and starred articles are always kept. Set to 0 to disable the count limit and keep using the global cleanup days rules."
 }

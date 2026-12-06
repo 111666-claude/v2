@@ -63,6 +63,9 @@ type Feed struct {
 	NtfyTopic                   string    `json:"ntfy_topic"`
 	PushoverPriority            int       `json:"pushover_priority"`
 	ProxyURL                    string    `json:"proxy_url"`
+	// KeepArticles is the optional per-feed retention count cap.
+	// 0 disables count-based cleanup and falls back to the global age rules.
+	KeepArticles int `json:"keep_articles"`
 
 	// Non-persisted attributes
 	Category *Category `json:"category,omitempty"`
@@ -174,6 +177,7 @@ type FeedCreationRequest struct {
 	KeepFilterEntryRules        string `json:"keep_filter_entry_rules"`
 	UrlRewriteRules             string `json:"urlrewrite_rules"`
 	ProxyURL                    string `json:"proxy_url"`
+	KeepArticles                int    `json:"keep_articles"`
 }
 
 type FeedCreationRequestFromSubscriptionDiscovery struct {
@@ -212,6 +216,7 @@ type FeedModificationRequest struct {
 	HideGlobally                *bool   `json:"hide_globally"`
 	DisableHTTP2                *bool   `json:"disable_http2"`
 	ProxyURL                    *string `json:"proxy_url"`
+	KeepArticles                *int    `json:"keep_articles"`
 }
 
 // Patch updates a feed with modified values.
@@ -318,6 +323,12 @@ func (f *FeedModificationRequest) Patch(feed *Feed) {
 
 	if f.ProxyURL != nil {
 		feed.ProxyURL = *f.ProxyURL
+	}
+
+	// A non-nil pointer, including a pointer to 0, updates the retention
+	// cap: 0 explicitly disables count-based cleanup.
+	if f.KeepArticles != nil {
+		feed.KeepArticles = *f.KeepArticles
 	}
 }
 

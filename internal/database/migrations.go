@@ -1617,4 +1617,21 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Per-feed retention count. 0 (the default) disables the
+		// count-based cleanup so the global age-based cleanup rules keep
+		// applying unchanged. A positive value caps the number of
+		// articles retained for the feed; the cleanup only removes the
+		// oldest read, unstarred articles beyond that cap.
+		_, err = tx.Exec(`
+			ALTER TABLE feeds
+				ADD COLUMN keep_articles integer NOT NULL DEFAULT 0 CHECK (keep_articles >= 0);
+
+			-- Supports the retention cutoff ranking and the oldest-first
+			-- deletion scan for high-volume feeds.
+			CREATE INDEX entries_feed_published_id_idx
+				ON entries (feed_id, published_at, id);
+		`)
+		return err
+	},
 }

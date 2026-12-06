@@ -66,6 +66,10 @@
             <label for="form-description">{{ t "form.feed.label.description" }}</label>
             <textarea name="description" id="form-description" cols="40" rows="10" >{{ .form.Description }}</textarea>
 
+            <label for="form-keep-articles">{{ t "form.feed.label.keep_articles" }}</label>
+            <input type="number" name="keep_articles" id="form-keep-articles" min="0" step="1" inputmode="numeric" value="{{ .form.KeepArticles }}">
+            <div class="form-help">{{ t "form.feed.help.keep_articles" }}</div>
+
             {{ if not .form.CategoryHidden }}
             <label><input type="checkbox" name="hide_globally" value="1"{{ if .form.HideGlobally }} checked{{ end }}> {{ t "form.feed.label.hide_globally" }}</label>
             {{ end }}

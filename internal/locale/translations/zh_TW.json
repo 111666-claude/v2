@@ -637,5 +637,8 @@
     ],
     "time_elapsed.yesterday": "昨天",
     "tooltip.keyboard_shortcuts": "快速鍵：%s",
-    "tooltip.logged_user": "目前登入 %s"
+    "tooltip.logged_user": "目前登入 %s",
+    "error.feed_invalid_keep_articles": "保留文章條數必須為 0 或正整數。",
+    "form.feed.label.keep_articles": "每個訂閱保留的文章條數上限",
+    "form.feed.help.keep_articles": "填寫正整數時，清理任務會刪除超過該條數的最舊、已讀且未收藏的文章；未讀和已收藏的文章始終保留。填寫 0 表示不按條數限制，繼續沿用全域清理天數規則。"
 }

@@ -48,6 +48,22 @@ func runCleanupTasks(store *storage.Storage) {
 		}
 	}
 
+	// Per-feed retention count caps run alongside the age-based archive rules.
+	// Feeds without a positive keep_articles value are untouched here and
+	// keep using the global cleanup intervals above.
+	startTime = time.Now()
+	if rowsAffected, err := store.CleanupFeedsByArticleLimit(config.Opts.CleanupArchiveBatchSize()); err != nil {
+		slog.Error("Unable to clean feed entries by retention limit", slog.Any("error", err))
+	} else {
+		slog.Info("Feed retention cleanup completed",
+			slog.Int64("entries_removed", rowsAffected),
+		)
+
+		if config.Opts.HasMetricsCollector() {
+			metric.ArchiveEntriesDuration.WithLabelValues("feed_retention").Observe(time.Since(startTime).Seconds())
+		}
+	}
+
 	if nbIcons, err := store.CleanupOrphanIcons(); err != nil {
 		slog.Error("Unable to clean orphan icons", slog.Any("error", err))
 	} else {

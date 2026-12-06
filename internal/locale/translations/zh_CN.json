@@ -637,5 +637,8 @@
     ],
     "time_elapsed.yesterday": "昨天",
     "tooltip.keyboard_shortcuts": "键盘快捷键：%s",
-    "tooltip.logged_user": "登录用户：%s"
+    "tooltip.logged_user": "登录用户：%s",
+    "error.feed_invalid_keep_articles": "保留文章条数必须为 0 或正整数。",
+    "form.feed.label.keep_articles": "每个订阅保留的文章条数上限",
+    "form.feed.help.keep_articles": "填写正整数时，清理任务会删除超过该条数的最旧、已读且未收藏的文章；未读和已收藏的文章始终保留。填写 0 表示不按条数限制，继续沿用全局清理天数规则。"
 }

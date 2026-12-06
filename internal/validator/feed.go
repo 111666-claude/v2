@@ -82,6 +82,10 @@ func ValidateFeedCreation(store *storage.Storage, userID int64, request *model.F
 		return locale.NewLocalizedError("error.invalid_feed_proxy_url")
 	}
 
+	if request.KeepArticles < 0 {
+		return locale.NewLocalizedError("error.feed_invalid_keep_articles")
+	}
+
 	return nil
 }
 
@@ -179,6 +183,10 @@ func ValidateFeedModification(store *storage.Storage, userID, feedID int64, requ
 		if !urllib.IsValidProxyURL(*request.ProxyURL) {
 			return locale.NewLocalizedError("error.invalid_feed_proxy_url")
 		}
+	}
+
+	if request.KeepArticles != nil && *request.KeepArticles < 0 {
+		return locale.NewLocalizedError("error.feed_invalid_keep_articles")
 	}
 
 	return nil

@@ -67,6 +67,7 @@ func (h *handler) updateFeed(w http.ResponseWriter, r *http.Request) {
 		ProxyURL:              model.OptionalString(feedForm.ProxyURL),
 		BlockFilterEntryRules: model.OptionalString(feedForm.BlockFilterEntryRules),
 		KeepFilterEntryRules:  model.OptionalString(feedForm.KeepFilterEntryRules),
+		KeepArticles:          model.SetOptionalField(feedForm.KeepArticles),
 	}
 
 	if validationErr := validator.ValidateFeedModification(h.store, loggedUser.ID, feed.ID, feedModificationRequest); validationErr != nil {
