@@ -35,8 +35,12 @@ func (h *handler) getEntryFromBuilder(w http.ResponseWriter, r *http.Request, b 
 		return
 	}
 
-	entry.Content = mediaproxy.RewriteDocumentWithAbsoluteProxyURL(entry.Content)
-	entry.Enclosures.ProxifyEnclosureURL(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes())
+	entryIPAddressFamily := ""
+	if entry.Feed != nil {
+		entryIPAddressFamily = entry.Feed.IPAddressFamily
+	}
+	entry.Content = mediaproxy.RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily(entry.Content, entryIPAddressFamily)
+	entry.Enclosures.ProxifyEnclosureURLWithIPAddressFamily(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes(), entryIPAddressFamily)
 
 	response.JSON(w, r, entry)
 }
@@ -166,8 +170,12 @@ func (h *handler) findEntries(w http.ResponseWriter, r *http.Request, feedID int
 	}
 
 	for i := range entries {
-		entries[i].Content = mediaproxy.RewriteDocumentWithAbsoluteProxyURL(entries[i].Content)
-		entries[i].Enclosures.ProxifyEnclosureURL(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes())
+		entryIPAddressFamily := ""
+		if entries[i].Feed != nil {
+			entryIPAddressFamily = entries[i].Feed.IPAddressFamily
+		}
+		entries[i].Content = mediaproxy.RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily(entries[i].Content, entryIPAddressFamily)
+		entries[i].Enclosures.ProxifyEnclosureURLWithIPAddressFamily(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes(), entryIPAddressFamily)
 	}
 
 	response.JSON(w, r, &entriesResponse{Total: count, Entries: entries})
@@ -529,7 +537,11 @@ func (h *handler) fetchContentHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	response.JSON(w, r, entryContentResponse{Content: mediaproxy.RewriteDocumentWithAbsoluteProxyURL(entry.Content), ReadingTime: entry.ReadingTime})
+	entryIPAddressFamily := ""
+	if entry.Feed != nil {
+		entryIPAddressFamily = entry.Feed.IPAddressFamily
+	}
+	response.JSON(w, r, entryContentResponse{Content: mediaproxy.RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily(entry.Content, entryIPAddressFamily), ReadingTime: entry.ReadingTime})
 }
 
 func (h *handler) getEntryIDsHandler(w http.ResponseWriter, r *http.Request) {

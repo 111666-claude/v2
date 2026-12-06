@@ -47,7 +47,8 @@ func (h *handler) discoverSubscriptionsHandler(w http.ResponseWriter, r *http.Re
 		WithCookie(subscriptionDiscoveryRequest.Cookie, subscriptionDiscoveryRequest.URL).
 		WithUsernameAndPassword(subscriptionDiscoveryRequest.Username, subscriptionDiscoveryRequest.Password).
 		IgnoreTLSErrors(subscriptionDiscoveryRequest.AllowSelfSignedCertificates).
-		DisableHTTP2(subscriptionDiscoveryRequest.DisableHTTP2)
+		DisableHTTP2(subscriptionDiscoveryRequest.DisableHTTP2).
+		WithIPAddressFamily(fetcher.IPAddressFamily(subscriptionDiscoveryRequest.IPAddressFamily))
 
 	subscriptions, localizedError := subscription.NewSubscriptionFinder(requestBuilder).FindSubscriptions(
 		subscriptionDiscoveryRequest.URL,

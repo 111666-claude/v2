@@ -33,7 +33,13 @@ func (h *handler) getEnclosureByIDHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	enclosure.ProxifyEnclosureURL(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes())
+	ipAddressFamily, err := h.store.FeedIPAddressFamilyByEntryID(enclosure.EntryID)
+	if err != nil {
+		response.JSONServerError(w, r, err)
+		return
+	}
+
+	enclosure.ProxifyEnclosureURLWithIPAddressFamily(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes(), ipAddressFamily)
 
 	response.JSON(w, r, enclosure)
 }

@@ -2149,3 +2149,32 @@ func TestValidateSchedulerEntryFrequencyMinLessThanMax(t *testing.T) {
 		t.Fatalf("Unexpected error: %v", err)
 	}
 }
+
+func TestHTTPClientIPAddressFamilyOptionParsing(t *testing.T) {
+	configParser := NewConfigParser()
+
+	if family := configParser.options.HTTPClientIPAddressFamily(); family != "" {
+		t.Fatalf("Expected HTTP_CLIENT_IP_ADDRESS_FAMILY to be automatic by default, got %q", family)
+	}
+
+	for _, value := range []string{"auto", "ipv4", "ipv6"} {
+		parser := NewConfigParser()
+		if err := parser.parseLines([]string{"HTTP_CLIENT_IP_ADDRESS_FAMILY=" + value}); err != nil {
+			t.Fatalf("Unexpected error for value %q: %v", value, err)
+		}
+
+		got := parser.options.HTTPClientIPAddressFamily()
+		want := value
+		if value == "auto" {
+			want = ""
+		}
+		if got != want {
+			t.Fatalf("Expected normalized value %q for %q, got %q", want, value, got)
+		}
+	}
+
+	invalidParser := NewConfigParser()
+	if err := invalidParser.parseLines([]string{"HTTP_CLIENT_IP_ADDRESS_FAMILY=ethernet"}); err == nil {
+		t.Fatal("Expected an error for an invalid HTTP_CLIENT_IP_ADDRESS_FAMILY")
+	}
+}

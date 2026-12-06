@@ -61,5 +61,9 @@ func (h *handler) fetchContent(w http.ResponseWriter, r *http.Request) {
 
 	readingTime := locale.NewPrinter(user.Language).Plural("entry.estimated_reading_time", entry.ReadingTime, entry.ReadingTime)
 
-	response.JSON(w, r, map[string]string{"content": mediaproxy.RewriteDocumentWithRelativeProxyURL(entry.Content), "reading_time": readingTime})
+	entryIPAddressFamily := ""
+	if feed != nil {
+		entryIPAddressFamily = feed.IPAddressFamily
+	}
+	response.JSON(w, r, map[string]string{"content": mediaproxy.RewriteDocumentWithRelativeProxyURLAndIPAddressFamily(entry.Content, entryIPAddressFamily), "reading_time": readingTime})
 }

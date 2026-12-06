@@ -100,6 +100,13 @@
             <label for="form-proxy-url">{{ t "form.feed.label.proxy_url" }}</label>
             <input type="url" name="proxy_url" id="form-proxy-url" value="{{ .form.ProxyURL }}" spellcheck="false">
 
+            <label for="form-ip-address-family">{{ t "form.feed.label.ip_address_family" }}</label>
+            <select name="ip_address_family" id="form-ip-address-family">
+                <option value="auto"{{ if not .form.IPAddressFamily }} selected{{ end }}>{{ t "form.feed.option.ip_address_family_auto" }}</option>
+                <option value="ipv4"{{ if eq .form.IPAddressFamily "ipv4" }} selected{{ end }}>{{ t "form.feed.option.ip_address_family_ipv4" }}</option>
+                <option value="ipv6"{{ if eq .form.IPAddressFamily "ipv6" }} selected{{ end }}>{{ t "form.feed.option.ip_address_family_ipv6" }}</option>
+            </select>
+
             <label for="form-cookie">{{ t "form.feed.label.cookie" }}</label>
             <input type="text" name="cookie" id="form-cookie" value="{{ .form.Cookie }}" spellcheck="false">
 

@@ -252,7 +252,7 @@
                             data-enclosure-id="{{ .ID }}"
                             >
                             {{ if (and $.user (mustBeProxyfied "audio")) }}
-                            <source src="{{ proxyURL .URL }}" type="{{ .Html5MimeType }}">
+                            <source src="{{ proxyURL .URL $.entry.Feed.IPAddressFamily }}" type="{{ .Html5MimeType }}">
                             {{ else }}
                             <source src="{{ .URL | untrustedURL }}" type="{{ .Html5MimeType }}">
                             {{ end }}
@@ -269,7 +269,7 @@
                             data-enclosure-id="{{ .ID }}"
                             >
                             {{ if (and $.user (mustBeProxyfied "video")) }}
-                            <source src="{{ proxyURL .URL }}" type="{{ .Html5MimeType }}">
+                            <source src="{{ proxyURL .URL $.entry.Feed.IPAddressFamily }}" type="{{ .Html5MimeType }}">
                             {{ else }}
                             <source src="{{ .URL | untrustedURL }}" type="{{ .Html5MimeType }}">
                             {{ end }}
@@ -282,7 +282,7 @@
     {{ end }}
 
     {{ if .user }}
-        {{ safeHTML (proxyFilter .entry.Content) }}
+        {{ safeHTML (proxyFilter .entry.Content .entry.Feed.IPAddressFamily) }}
     {{ else }}
         {{ safeHTML .entry.Content }}
     {{ end }}
@@ -296,7 +296,7 @@
         {{ if .IsImage }}
         <div class="enclosure-image">
             {{ if (and $.user (mustBeProxyfied "image")) }}
-            <img src="{{ proxyURL .URL }}" title="{{ .URL }} ({{ .MimeType }})" loading="lazy" alt="{{ .URL }} ({{ .MimeType }})">
+            <img src="{{ proxyURL .URL $.entry.Feed.IPAddressFamily }}" title="{{ .URL }} ({{ .MimeType }})" loading="lazy" alt="{{ .URL }} ({{ .MimeType }})">
             {{ else }}
             <img src="{{ .URL | untrustedURL }}" title="{{ .URL }} ({{ .MimeType }})" loading="lazy" alt="{{ .URL }} ({{ .MimeType }})">
             {{ end }}

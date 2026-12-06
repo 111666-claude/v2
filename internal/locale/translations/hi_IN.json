@@ -655,5 +655,10 @@
     ],
     "time_elapsed.yesterday": "कल",
     "tooltip.keyboard_shortcuts": "कुंजीपटल शॉर्टकट: %s",
-    "tooltip.logged_user": "%s के रूप में लॉग इन किया"
+    "tooltip.logged_user": "%s के रूप में लॉग इन किया",
+    "error.invalid_ip_address_family": "Invalid IP address family, must be auto, ipv4 or ipv6.",
+    "form.feed.label.ip_address_family": "IP address family",
+    "form.feed.option.ip_address_family_auto": "Automatic (dual-stack, use the global default)",
+    "form.feed.option.ip_address_family_ipv4": "IPv4 only",
+    "form.feed.option.ip_address_family_ipv6": "IPv6 only"
 }

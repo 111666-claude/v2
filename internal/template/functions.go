@@ -72,15 +72,21 @@ func (f *funcMap) Map() template.FuncMap {
 		"safeHTML": func(str string) template.HTML {
 			return template.HTML(str)
 		},
-		"proxyFilter": mediaproxy.RewriteDocumentWithRelativeProxyURL,
-		"proxyURL": func(link string) string {
+		"proxyFilter": func(htmlDocument, ipAddressFamily any) template.HTML {
+			html, _ := htmlDocument.(string)
+			family, _ := ipAddressFamily.(string)
+			return template.HTML(mediaproxy.RewriteDocumentWithRelativeProxyURLAndIPAddressFamily(html, family))
+		},
+		"proxyURL": func(link, ipAddressFamily any) string {
+			mediaURL, _ := link.(string)
+			family, _ := ipAddressFamily.(string)
 			mediaProxyMode := config.Opts.MediaProxyMode()
 
-			if mediaProxyMode == "all" || (mediaProxyMode != "none" && !urllib.IsHTTPS(link)) {
-				return mediaproxy.ProxifyRelativeURL(link)
+			if mediaProxyMode == "all" || (mediaProxyMode != "none" && !urllib.IsHTTPS(mediaURL)) {
+				return mediaproxy.ProxifyRelativeURLWithIPAddressFamily(mediaURL, family)
 			}
 
-			return link
+			return mediaURL
 		},
 		"mustBeProxyfied": func(mediaType string) bool {
 			return slices.Contains(config.Opts.MediaProxyResourceTypes(), mediaType)

@@ -86,6 +86,7 @@ func CreateFeedFromSubscriptionDiscovery(store *storage.Storage, userID int64, f
 	subscription.DisableHTTP2 = feedCreationRequest.DisableHTTP2
 	subscription.WithCategoryID(feedCreationRequest.CategoryID)
 	subscription.ProxyURL = feedCreationRequest.ProxyURL
+	subscription.IPAddressFamily = feedCreationRequest.IPAddressFamily
 	subscription.CheckedNow()
 
 	processor.ProcessFeedEntries(store, subscription, userID, true)
@@ -131,7 +132,8 @@ func CreateFeed(store *storage.Storage, userID int64, feedCreationRequest *model
 		WithCustomApplicationProxyURL(config.Opts.HTTPClientProxyURL()).
 		UseCustomApplicationProxyURL(feedCreationRequest.FetchViaProxy).
 		IgnoreTLSErrors(feedCreationRequest.AllowSelfSignedCertificates).
-		DisableHTTP2(feedCreationRequest.DisableHTTP2)
+		DisableHTTP2(feedCreationRequest.DisableHTTP2).
+		WithIPAddressFamily(fetcher.IPAddressFamily(feedCreationRequest.IPAddressFamily))
 
 	responseHandler := fetcher.NewResponseHandler(requestBuilder.ExecuteRequest(feedCreationRequest.FeedURL))
 	defer responseHandler.Close()
@@ -181,6 +183,7 @@ func CreateFeed(store *storage.Storage, userID int64, feedCreationRequest *model
 	subscription.LastModifiedHeader = responseHandler.LastModified()
 	subscription.FeedURL = responseHandler.EffectiveURL()
 	subscription.ProxyURL = feedCreationRequest.ProxyURL
+	subscription.IPAddressFamily = feedCreationRequest.IPAddressFamily
 	subscription.WithCategoryID(feedCreationRequest.CategoryID)
 	subscription.CheckedNow()
 
@@ -240,7 +243,8 @@ func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool
 		WithCustomApplicationProxyURL(config.Opts.HTTPClientProxyURL()).
 		UseCustomApplicationProxyURL(originalFeed.FetchViaProxy).
 		IgnoreTLSErrors(originalFeed.AllowSelfSignedCertificates).
-		DisableHTTP2(originalFeed.DisableHTTP2)
+		DisableHTTP2(originalFeed.DisableHTTP2).
+		WithIPAddressFamily(fetcher.IPAddressFamily(originalFeed.IPAddressFamily))
 
 	ignoreHTTPCache := originalFeed.IgnoreHTTPCache || forceRefresh
 	if !ignoreHTTPCache {

@@ -60,7 +60,8 @@ func ProcessFeedEntries(store *storage.Storage, feed *model.Feed, userID int64, 
 		WithCustomApplicationProxyURL(config.Opts.HTTPClientProxyURL()).
 		UseCustomApplicationProxyURL(feed.FetchViaProxy).
 		IgnoreTLSErrors(feed.AllowSelfSignedCertificates).
-		DisableHTTP2(feed.DisableHTTP2)
+		DisableHTTP2(feed.DisableHTTP2).
+		WithIPAddressFamily(fetcher.IPAddressFamily(feed.IPAddressFamily))
 
 	// Processing older entries first ensures that their creation timestamp is lower than newer entries.
 	for _, entry := range slices.Backward(feed.Entries) {
@@ -191,7 +192,8 @@ func ProcessEntryWebPage(feed *model.Feed, entry *model.Entry, user *model.User)
 		WithCustomApplicationProxyURL(config.Opts.HTTPClientProxyURL()).
 		UseCustomApplicationProxyURL(feed.FetchViaProxy).
 		IgnoreTLSErrors(feed.AllowSelfSignedCertificates).
-		DisableHTTP2(feed.DisableHTTP2)
+		DisableHTTP2(feed.DisableHTTP2).
+		WithIPAddressFamily(fetcher.IPAddressFamily(feed.IPAddressFamily))
 
 	webpageBaseURL, extractedContent, scraperErr := scraper.ScrapeWebsite(
 		requestBuilder,

@@ -1617,4 +1617,10 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// Per-feed outbound IP address family selection. The empty value
+		// inherits the application-wide default (automatic dual-stack).
+		_, err = tx.Exec(`ALTER TABLE feeds ADD COLUMN ip_address_family text default ''`)
+		return err
+	},
 }

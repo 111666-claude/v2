@@ -67,7 +67,8 @@ func (h *handler) submitSubscription(w http.ResponseWriter, r *http.Request) {
 		WithCookie(subscriptionForm.Cookie, subscriptionForm.URL).
 		WithUsernameAndPassword(subscriptionForm.Username, subscriptionForm.Password).
 		IgnoreTLSErrors(subscriptionForm.AllowSelfSignedCertificates).
-		DisableHTTP2(subscriptionForm.DisableHTTP2)
+		DisableHTTP2(subscriptionForm.DisableHTTP2).
+		WithIPAddressFamily(fetcher.IPAddressFamily(subscriptionForm.IPAddressFamily))
 
 	subscriptionFinder := subscription.NewSubscriptionFinder(requestBuilder)
 	subscriptions, localizedError := subscriptionFinder.FindSubscriptions(
@@ -113,6 +114,7 @@ func (h *handler) submitSubscription(w http.ResponseWriter, r *http.Request) {
 				FetchViaProxy:               subscriptionForm.FetchViaProxy,
 				DisableHTTP2:                subscriptionForm.DisableHTTP2,
 				ProxyURL:                    subscriptionForm.ProxyURL,
+				IPAddressFamily:             subscriptionForm.IPAddressFamily,
 			},
 		})
 		if localizedError != nil {
@@ -144,6 +146,7 @@ func (h *handler) submitSubscription(w http.ResponseWriter, r *http.Request) {
 			FetchViaProxy:               subscriptionForm.FetchViaProxy,
 			DisableHTTP2:                subscriptionForm.DisableHTTP2,
 			ProxyURL:                    subscriptionForm.ProxyURL,
+			IPAddressFamily:             subscriptionForm.IPAddressFamily,
 		})
 		if localizedError != nil {
 			v.Set("form", subscriptionForm)

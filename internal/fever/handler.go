@@ -312,12 +312,17 @@ func (h *feverHandler) handleItems(w http.ResponseWriter, r *http.Request) {
 			isSaved = 1
 		}
 
+		entryIPAddressFamily := ""
+		if entry.Feed != nil {
+			entryIPAddressFamily = entry.Feed.IPAddressFamily
+		}
+
 		result.Items = append(result.Items, item{
 			ID:        entry.ID,
 			FeedID:    entry.FeedID,
 			Title:     entry.Title,
 			Author:    entry.Author,
-			HTML:      mediaproxy.RewriteDocumentWithAbsoluteProxyURL(entry.Content),
+			HTML:      mediaproxy.RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily(entry.Content, entryIPAddressFamily),
 			URL:       entry.URL,
 			IsSaved:   isSaved,
 			IsRead:    isRead,

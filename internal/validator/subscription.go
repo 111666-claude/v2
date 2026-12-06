@@ -19,5 +19,21 @@ func ValidateSubscriptionDiscovery(request *model.SubscriptionDiscoveryRequest) 
 		return locale.NewLocalizedError("error.invalid_feed_proxy_url")
 	}
 
+	if request.IPAddressFamily != "" && !IsValidIPAddressFamily(request.IPAddressFamily) {
+		return locale.NewLocalizedError("error.invalid_ip_address_family")
+	}
+
 	return nil
+}
+
+// IsValidIPAddressFamily reports whether value is one of the supported
+// per-feed address family selectors. The empty value (automatic) is accepted
+// by callers before invoking this check.
+func IsValidIPAddressFamily(value string) bool {
+	switch value {
+	case "auto", "ipv4", "ipv6":
+		return true
+	default:
+		return false
+	}
 }

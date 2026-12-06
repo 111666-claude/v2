@@ -65,6 +65,7 @@ func (h *handler) updateFeed(w http.ResponseWriter, r *http.Request) {
 		RewriteRules:          model.OptionalString(feedForm.RewriteRules),
 		UrlRewriteRules:       model.OptionalString(feedForm.UrlRewriteRules),
 		ProxyURL:              model.OptionalString(feedForm.ProxyURL),
+		IPAddressFamily:       model.OptionalString(feedForm.IPAddressFamily),
 		BlockFilterEntryRules: model.OptionalString(feedForm.BlockFilterEntryRules),
 		KeepFilterEntryRules:  model.OptionalString(feedForm.KeepFilterEntryRules),
 	}

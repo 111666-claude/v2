@@ -51,8 +51,15 @@ func (e *Enclosure) IsImage() bool {
 
 // ProxifyEnclosureURL modifies the enclosure URL to use the media proxy if necessary.
 func (e *Enclosure) ProxifyEnclosureURL(mediaProxyOption string, mediaProxyResourceTypes []string) {
+	e.ProxifyEnclosureURLWithIPAddressFamily(mediaProxyOption, mediaProxyResourceTypes, "")
+}
+
+// ProxifyEnclosureURLWithIPAddressFamily also records the feed's address
+// family selection in the signed proxy URL so the media proxy dials the
+// requested family.
+func (e *Enclosure) ProxifyEnclosureURLWithIPAddressFamily(mediaProxyOption string, mediaProxyResourceTypes []string, ipAddressFamily string) {
 	if mediaproxy.ShouldProxifyURLWithMimeType(e.URL, e.MimeType, mediaProxyOption, mediaProxyResourceTypes) {
-		e.URL = mediaproxy.ProxifyAbsoluteURL(e.URL)
+		e.URL = mediaproxy.ProxifyAbsoluteURLWithIPAddressFamily(e.URL, ipAddressFamily)
 	}
 }
 
@@ -82,7 +89,11 @@ func (el EnclosureList) ContainsAudioOrVideo() bool {
 }
 
 func (el EnclosureList) ProxifyEnclosureURL(mediaProxyOption string, mediaProxyResourceTypes []string) {
+	el.ProxifyEnclosureURLWithIPAddressFamily(mediaProxyOption, mediaProxyResourceTypes, "")
+}
+
+func (el EnclosureList) ProxifyEnclosureURLWithIPAddressFamily(mediaProxyOption string, mediaProxyResourceTypes []string, ipAddressFamily string) {
 	for _, enclosure := range el {
-		enclosure.ProxifyEnclosureURL(mediaProxyOption, mediaProxyResourceTypes)
+		enclosure.ProxifyEnclosureURLWithIPAddressFamily(mediaProxyOption, mediaProxyResourceTypes, ipAddressFamily)
 	}
 }

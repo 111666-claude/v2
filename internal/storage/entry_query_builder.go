@@ -352,6 +352,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			f.hide_globally,
 			f.no_media_player,
 			f.webhook_url,
+			f.ip_address_family,
 			fi.icon_id,
 			i.external_id AS icon_external_id,
 			u.timezone
@@ -424,6 +425,7 @@ func (e *EntryQueryBuilder) fetchEntries(withCount bool) (model.Entries, int, er
 			&entry.Feed.HideGlobally,
 			&entry.Feed.NoMediaPlayer,
 			&entry.Feed.WebhookURL,
+			&entry.Feed.IPAddressFamily,
 			&iconID,
 			&externalIconID,
 			&tz,

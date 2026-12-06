@@ -727,5 +727,10 @@
     ],
     "time_elapsed.yesterday": "أمس",
     "tooltip.keyboard_shortcuts": "اختصار لوحة المفاتيح: %s",
-    "tooltip.logged_user": "تم تسجيل الدخول باسم %s"
+    "tooltip.logged_user": "تم تسجيل الدخول باسم %s",
+    "error.invalid_ip_address_family": "Invalid IP address family, must be auto, ipv4 or ipv6.",
+    "form.feed.label.ip_address_family": "IP address family",
+    "form.feed.option.ip_address_family_auto": "Automatic (dual-stack, use the global default)",
+    "form.feed.option.ip_address_family_ipv4": "IPv4 only",
+    "form.feed.option.ip_address_family_ipv6": "IPv6 only"
 }

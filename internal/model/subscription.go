@@ -14,4 +14,5 @@ type SubscriptionDiscoveryRequest struct {
 	FetchViaProxy               bool   `json:"fetch_via_proxy"`
 	AllowSelfSignedCertificates bool   `json:"allow_self_signed_certificates"`
 	DisableHTTP2                bool   `json:"disable_http2"`
+	IPAddressFamily             string `json:"ip_address_family"`
 }

@@ -21,6 +21,7 @@ import (
 	"miniflux.app/v2/internal/crypto"
 	"miniflux.app/v2/internal/http/request"
 	"miniflux.app/v2/internal/http/response"
+	"miniflux.app/v2/internal/mediaproxy"
 
 	"miniflux.app/v2/internal/reader/fetcher"
 	"miniflux.app/v2/internal/reader/rewrite"
@@ -61,7 +62,9 @@ func (h *handler) mediaProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	parsedMediaURL, err := url.Parse(string(decodedURL))
+	ipAddressFamily, decodedMediaURL := mediaproxy.DecodeSignedMediaURL(decodedURL)
+
+	parsedMediaURL, err := url.Parse(decodedMediaURL)
 	if err != nil {
 		response.HTMLBadRequest(w, r, errors.New("invalid URL provided"))
 		return
@@ -82,14 +85,16 @@ func (h *handler) mediaProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	mediaURL := string(decodedURL)
+	mediaURL := decodedMediaURL
 
 	slog.Debug("MediaProxy: Fetching remote resource",
 		slog.String("media_url", mediaURL),
+		slog.String("ip_address_family", ipAddressFamily),
 	)
 
 	requestBuilder := fetcher.NewRequestBuilder().
 		WithTimeout(config.Opts.MediaProxyHTTPClientTimeout()).
+		WithIPAddressFamily(fetcher.IPAddressFamily(ipAddressFamily)).
 		WithoutCompression() // Disable compression for the media proxy requests (not implemented).
 
 	if referer := rewrite.GetRefererForURL(mediaURL); referer != "" {
@@ -111,6 +116,32 @@ func (h *handler) mediaProxy(w http.ResponseWriter, r *http.Request) {
 				slog.Any("error", err),
 			)
 			response.HTMLForbidden(w, r)
+			return
+		}
+
+		if errors.Is(err, fetcher.ErrIPAddressFamilyUnavailable) {
+			// The selected family has no address at all; the other family must
+			// not be tried silently, so surface the diagnostic failure instead.
+			slog.Warn("MediaProxy: selected IP address family unavailable",
+				slog.String("media_url", mediaURL),
+				slog.String("ip_address_family", ipAddressFamily),
+				slog.Any("error", err),
+			)
+			http.Error(w, "Selected IP address family is unavailable", http.StatusBadGateway)
+			return
+		}
+
+		if errors.Is(err, fetcher.ErrIPAddressFamilyDialFailed) {
+			// The selected family had addresses but every connection failed. The
+			// joined dial error (refusal, timeout, private-network rejection)
+			// carries the real cause, so this is reported as a generic upstream
+			// failure rather than a family-availability problem.
+			slog.Warn("MediaProxy: unable to dial the selected IP address family",
+				slog.String("media_url", mediaURL),
+				slog.String("ip_address_family", ipAddressFamily),
+				slog.Any("error", err),
+			)
+			http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 			return
 		}
 

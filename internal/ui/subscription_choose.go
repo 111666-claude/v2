@@ -66,6 +66,7 @@ func (h *handler) showChooseSubscriptionPage(w http.ResponseWriter, r *http.Requ
 		FetchViaProxy:               subscriptionForm.FetchViaProxy,
 		DisableHTTP2:                subscriptionForm.DisableHTTP2,
 		ProxyURL:                    subscriptionForm.ProxyURL,
+		IPAddressFamily:             subscriptionForm.IPAddressFamily,
 	})
 	if localizedError != nil {
 		view.Set("form", subscriptionForm)

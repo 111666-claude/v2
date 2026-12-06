@@ -23,6 +23,7 @@
     <input type="hidden" name="block_filter_entry_rules" value="{{ .form.BlockFilterEntryRules }}">
     <input type="hidden" name="keep_filter_entry_rules" value="{{ .form.KeepFilterEntryRules }}">
     <input type="hidden" name="proxy_url" value="{{ .form.ProxyURL }}">
+    <input type="hidden" name="ip_address_family" value="{{ if .form.IPAddressFamily }}{{ .form.IPAddressFamily }}{{ else }}auto{{ end }}">
     {{ if .form.FetchViaProxy }}
     <input type="hidden" name="fetch_via_proxy" value="1">
     {{ end }}

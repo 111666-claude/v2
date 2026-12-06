@@ -278,6 +278,14 @@ func NewConfigOptions() *configOptions {
 				valueType:      urlType,
 				secret:         true,
 			},
+			"HTTP_CLIENT_IP_ADDRESS_FAMILY": {
+				parsedStringValue: "",
+				rawValue:          "",
+				valueType:         stringType,
+				validator: func(rawValue string) error {
+					return validateChoices(rawValue, []string{"", "auto", "ipv4", "ipv6"})
+				},
+			},
 			"HTTP_CLIENT_TIMEOUT": {
 				parsedDuration: 20 * time.Second,
 				rawValue:       "20",
@@ -810,6 +818,17 @@ func (c *configOptions) HTTPClientProxies() []string {
 
 func (c *configOptions) HTTPClientProxyURL() *url.URL {
 	return c.options["HTTP_CLIENT_PROXY"].parsedURLValue
+}
+
+// HTTPClientIPAddressFamily returns the application-wide address family
+// selection ("", "ipv4" or "ipv6"). Both the empty value and "auto" mean the
+// operating system keeps its default dual-stack behavior.
+func (c *configOptions) HTTPClientIPAddressFamily() string {
+	family := c.options["HTTP_CLIENT_IP_ADDRESS_FAMILY"].parsedStringValue
+	if family == "auto" {
+		return ""
+	}
+	return family
 }
 
 func (c *configOptions) HTTPClientTimeout() time.Duration {

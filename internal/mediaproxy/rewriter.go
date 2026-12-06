@@ -17,11 +17,27 @@ import (
 type urlProxyRewriter func(url string) string
 
 func RewriteDocumentWithRelativeProxyURL(htmlDocument string) string {
-	return genericProxyRewriter(ProxifyRelativeURL, htmlDocument)
+	return RewriteDocumentWithRelativeProxyURLAndIPAddressFamily(htmlDocument, "")
 }
 
 func RewriteDocumentWithAbsoluteProxyURL(htmlDocument string) string {
-	return genericProxyRewriter(ProxifyAbsoluteURL, htmlDocument)
+	return RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily(htmlDocument, "")
+}
+
+// RewriteDocumentWithRelativeProxyURLAndIPAddressFamily rewrites media URLs to
+// signed relative proxy URLs that carry the feed address family selection.
+func RewriteDocumentWithRelativeProxyURLAndIPAddressFamily(htmlDocument, ipAddressFamily string) string {
+	return genericProxyRewriter(func(mediaURL string) string {
+		return ProxifyRelativeURLWithIPAddressFamily(mediaURL, ipAddressFamily)
+	}, htmlDocument)
+}
+
+// RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily rewrites media URLs to
+// signed absolute proxy URLs that carry the feed address family selection.
+func RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily(htmlDocument, ipAddressFamily string) string {
+	return genericProxyRewriter(func(mediaURL string) string {
+		return ProxifyAbsoluteURLWithIPAddressFamily(mediaURL, ipAddressFamily)
+	}, htmlDocument)
 }
 
 func genericProxyRewriter(proxifyFunction urlProxyRewriter, htmlDocument string) string {

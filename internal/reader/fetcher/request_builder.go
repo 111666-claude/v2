@@ -37,6 +37,14 @@ var (
 	ErrPrivateNetworkHost = errors.New("fetcher: refusing to access private network host")
 )
 
+// lookupIPFunc resolves a host to its IP addresses. It is a field on the
+// request builder so tests can install a deterministic dual-stack stub.
+type lookupIPFunc func(ctx context.Context, host string) ([]net.IP, error)
+
+func defaultLookupIP(ctx context.Context, host string) ([]net.IP, error) {
+	return net.DefaultResolver.LookupIP(ctx, "ip", host)
+}
+
 type proxySource int
 
 const (
@@ -59,6 +67,10 @@ type RequestBuilder struct {
 	disableCompression bool
 	proxyRotator       *proxyrotator.ProxyRotator
 	feedProxyURL       string
+	ipAddressFamily    IPAddressFamily
+	// lookupIP defaults to the system resolver and can be overridden in tests
+	// with a deterministic dual-stack resolver stub.
+	lookupIP lookupIPFunc
 }
 
 func NewRequestBuilder() *RequestBuilder {
@@ -146,6 +158,48 @@ func (r *RequestBuilder) WithCustomFeedProxyURL(proxyURL string) *RequestBuilder
 	return r
 }
 
+// WithIPAddressFamily restricts direct destination dials of the requests built
+// from this builder to one IP family, including every hop of a redirect chain.
+// The connection to a configured proxy is left untouched because the proxy is
+// infrastructure that may be single-stack; when a proxy is used the proxy
+// performs the destination connection itself. The empty value restores the
+// automatic dual-stack behavior. An invalid value is ignored so a misconfigured
+// feed cannot break the whole request builder; the validator rejects it earlier.
+func (r *RequestBuilder) WithIPAddressFamily(family IPAddressFamily) *RequestBuilder {
+	family = normalizeIPAddressFamily(family)
+	if ValidIPAddressFamily(string(family)) {
+		r.ipAddressFamily = family
+	}
+	return r
+}
+
+// withLookupIP installs a custom resolver. It is intended for tests that need
+// a deterministic dual-stack resolution result.
+func (r *RequestBuilder) withLookupIP(lookup lookupIPFunc) *RequestBuilder {
+	r.lookupIP = lookup
+	return r
+}
+
+// effectiveIPAddressFamily resolves the address family actually enforced on
+// the next request. The per-feed selection takes precedence over the global
+// default so a single subscription can override the application-wide policy;
+// automatic means "no restriction" and lets the operating system choose.
+func (r *RequestBuilder) effectiveIPAddressFamily() IPAddressFamily {
+	if r.ipAddressFamily != IPFamilyAuto {
+		return r.ipAddressFamily
+	}
+
+	if config.Opts == nil {
+		return IPFamilyAuto
+	}
+
+	family := IPAddressFamily(config.Opts.HTTPClientIPAddressFamily())
+	if ValidIPAddressFamily(string(family)) {
+		return family
+	}
+	return IPFamilyAuto
+}
+
 func (r *RequestBuilder) WithTimeout(timeout time.Duration) *RequestBuilder {
 	r.clientTimeout = timeout
 	return r
@@ -196,10 +250,43 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 		KeepAlive: 15 * time.Second, // Default is 30s.
 	}
 
-	proxyDialer := &net.Dialer{
+	// trustedProxyDialer connects to an explicitly trusted proxy. It never
+	// carries the private-network Control check nor the address family choice.
+	trustedProxyDialer := &net.Dialer{
 		Timeout:   10 * time.Second, // Default is 30s.
 		KeepAlive: 15 * time.Second, // Default is 30s.
 	}
+
+	// checkedProxyDialer connects to a proxy that is itself treated as an
+	// untrusted destination (an untrusted feed proxy). It keeps the
+	// private-network Control check, but like every proxy hop it is exempt from
+	// the destination address family choice.
+	checkedProxyDialer := &net.Dialer{
+		Timeout:   10 * time.Second, // Default is 30s.
+		KeepAlive: 15 * time.Second, // Default is 30s.
+	}
+
+	// The address family is a property of the destination, not of the proxy
+	// infrastructure: a configured proxy may only be reachable over one family
+	// even when the feed selects the other. The restriction is therefore
+	// enforced on direct dials only. When a proxy is used, the proxy itself
+	// establishes the connection to the destination, so the client cannot
+	// choose that hop's family anyway. The per-feed choice wins over the global
+	// default; automatic mode leaves dialing untouched and preserves the
+	// operating system's Happy Eyeballs dual-stack behavior.
+	ipFamily := r.effectiveIPAddressFamily()
+	lookupIP := r.lookupIP
+	if lookupIP == nil {
+		lookupIP = defaultLookupIP
+	}
+
+	directDialContext := directDialer.DialContext
+	if ipFamily != IPFamilyAuto {
+		directDialContext = restrictedDialContext(directDialer, ipFamily, lookupIP)
+	}
+	// Proxy hops always use unrestricted dialers.
+	trustedProxyDialContext := trustedProxyDialer.DialContext
+	checkedProxyDialContext := checkedProxyDialer.DialContext
 
 	// The environment proxy is resolved with httpproxy rather than
 	// http.ProxyFromEnvironment, which caches the environment on first use.
@@ -219,20 +306,25 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 	// This eliminates TOCTOU / DNS-rebinding vulnerabilities: the resolved IP
 	// that is checked is exactly the IP that will be connected to.
 	allowPrivateNetworks := config.Opts == nil || config.Opts.FetcherAllowPrivateNetworks()
-	if !allowPrivateNetworks {
-		directDialer.Control = func(network, address string, c syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-
-			ip := net.ParseIP(host)
-			if urllib.IsNonPublicIP(ip) {
-				return fmt.Errorf("%w %q", ErrPrivateNetworkHost, host)
-			}
-
-			return nil
+	privateNetworkControl := func(network, address string, c syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return err
 		}
+
+		ip := net.ParseIP(host)
+		if urllib.IsNonPublicIP(ip) {
+			return fmt.Errorf("%w %q", ErrPrivateNetworkHost, host)
+		}
+
+		return nil
+	}
+
+	if !allowPrivateNetworks {
+		// Direct destination dials are always private-network guarded.
+		directDialer.Control = privateNetworkControl
+		// An untrusted feed proxy is itself checked as a destination.
+		checkedProxyDialer.Control = privateNetworkControl
 	}
 
 	transport := &http.Transport{
@@ -247,19 +339,33 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 		IdleConnTimeout:   10 * time.Second, // Default is 90s.
 	}
 
-	transport.DialContext = directDialer.DialContext
-	if !allowPrivateNetworks {
-		// The proxy selected for a request is a trusted hop for that request only.
-		// A direct request, including a redirect to the proxy's own address, is
-		// always checked.
-		transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			route, _ := ctx.Value(proxyRouteContextKey{}).(proxyRoute)
-			if route.trustedDialAddress != "" && route.trustedDialAddress == normalizeDialAddress(addr) {
-				return proxyDialer.DialContext(ctx, network, addr)
-			}
+	// The dialer is selected per request from its route.
+	//
+	//   - A trusted proxy hop uses the unrestricted trusted proxy dialer: no
+	//     private network check (the proxy is an explicitly trusted hop) and no
+	//     address family restriction (the proxy is infrastructure that may be
+	//     single-stack).
+	//   - An untrusted proxy hop, such as a feed proxy when
+	//     FETCHER_ALLOW_PRIVATE_FEED_PROXY is disabled, uses the checked proxy
+	//     dialer: private-network guarded but exempt from the address family
+	//     choice.
+	//   - Every other dial is a direct connection to the destination and goes
+	//     through the family-restricted, private-network-guarded direct dialer.
+	//     A redirect to the proxy's own address has no matching route and is
+	//     therefore treated as a direct request and checked.
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		route, _ := ctx.Value(proxyRouteContextKey{}).(proxyRoute)
+		normalizedAddr := normalizeDialAddress(addr)
 
-			return directDialer.DialContext(ctx, network, addr)
+		if route.trustedDialAddress != "" && route.trustedDialAddress == normalizedAddr {
+			return trustedProxyDialContext(ctx, network, addr)
 		}
+
+		if route.proxyDialAddress != "" && route.proxyDialAddress == normalizedAddr {
+			return checkedProxyDialContext(ctx, network, addr)
+		}
+
+		return directDialContext(ctx, network, addr)
 	}
 
 	if r.ignoreTLSErrors {
@@ -334,6 +440,7 @@ func (r *RequestBuilder) ExecuteRequest(requestURL string) (*http.Response, erro
 		slog.String("client_proxy_url", clientProxyURLRedacted),
 		slog.Bool("ignore_tls_errors", r.ignoreTLSErrors),
 		slog.Bool("disable_http2", r.disableHTTP2),
+		slog.String("ip_address_family", string(ipFamily)),
 	))
 
 	response, err := client.Do(req)
@@ -424,7 +531,13 @@ type proxyRouteContextKey struct{}
 
 // proxyRoute is the proxy selected for a single request of a redirect chain.
 type proxyRoute struct {
-	proxyURL           *url.URL
+	proxyURL *url.URL
+	// proxyDialAddress is set on every request routed through a proxy, whether
+	// the proxy is trusted or not. It identifies the TCP connection to the proxy
+	// itself, which is never subject to the destination address family choice.
+	proxyDialAddress string
+	// trustedDialAddress is set only when the proxy is a trusted hop for this
+	// request. A dial matching it bypasses the private-network Control check.
 	trustedDialAddress string
 	err                error
 }
@@ -439,8 +552,13 @@ type proxyRoutingTransport struct {
 func (t *proxyRoutingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	proxyURL, err := t.selectProxy(req.URL)
 	route := proxyRoute{proxyURL: proxyURL, err: err}
-	if err == nil && t.trustProxy {
-		route.trustedDialAddress = normalizeProxyDialAddress(proxyURL)
+	if err == nil && proxyURL != nil {
+		// Every connection to a proxy is a proxy hop that must not inherit the
+		// destination's address family restriction.
+		route.proxyDialAddress = normalizeProxyDialAddress(proxyURL)
+		if t.trustProxy {
+			route.trustedDialAddress = route.proxyDialAddress
+		}
 	}
 
 	return t.transport.RoundTrip(req.WithContext(context.WithValue(req.Context(), proxyRouteContextKey{}, route)))

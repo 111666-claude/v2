@@ -705,8 +705,12 @@ func (h *greaderHandler) streamItemContentsHandler(w http.ResponseWriter, r *htt
 			categories = append(categories, userStarred)
 		}
 
-		entry.Content = mediaproxy.RewriteDocumentWithAbsoluteProxyURL(entry.Content)
-		entry.Enclosures.ProxifyEnclosureURL(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes())
+		entryIPAddressFamily := ""
+		if entry.Feed != nil {
+			entryIPAddressFamily = entry.Feed.IPAddressFamily
+		}
+		entry.Content = mediaproxy.RewriteDocumentWithAbsoluteProxyURLAndIPAddressFamily(entry.Content, entryIPAddressFamily)
+		entry.Enclosures.ProxifyEnclosureURLWithIPAddressFamily(config.Opts.MediaProxyMode(), config.Opts.MediaProxyResourceTypes(), entryIPAddressFamily)
 
 		result.Items[i] = contentItem{
 			ID:            convertEntryIDToLongFormItemID(entry.ID),

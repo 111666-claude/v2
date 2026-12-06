@@ -146,6 +146,35 @@ func (s *Storage) EnclosureByID(userID, enclosureID int64) (*model.Enclosure, er
 	return &enclosure, nil
 }
 
+// FeedIPAddressFamilyByEntryID returns the address family selection of the
+// feed owning the entry of the given enclosure. It returns the empty string
+// (automatic) when the entry or feed cannot be found.
+func (s *Storage) FeedIPAddressFamilyByEntryID(entryID int64) (string, error) {
+	query := `
+		SELECT
+			f.ip_address_family
+		FROM
+			enclosures e
+		INNER JOIN
+			entries en ON en.id = e.entry_id
+		INNER JOIN
+			feeds f ON f.id = en.feed_id
+		WHERE
+			e.entry_id = $1
+		LIMIT 1
+	`
+
+	var ipAddressFamily string
+	err := s.db.QueryRow(query, entryID).Scan(&ipAddressFamily)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	} else if err != nil {
+		return "", fmt.Errorf(`store: unable to fetch feed IP address family for entry #%d: %v`, entryID, err)
+	}
+
+	return ipAddressFamily, nil
+}
+
 func (s *Storage) createEnclosure(tx *sql.Tx, enclosure *model.Enclosure) error {
 	enclosureURL := strings.TrimSpace(enclosure.URL)
 	if enclosureURL == "" {

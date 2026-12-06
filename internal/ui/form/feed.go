@@ -49,6 +49,7 @@ type FeedForm struct {
 	PushoverEnabled  bool
 	PushoverPriority int
 	ProxyURL         string
+	IPAddressFamily  string
 }
 
 // Merge updates the fields of the given feed.
@@ -88,6 +89,7 @@ func (f FeedForm) Merge(feed *model.Feed) *model.Feed {
 	feed.PushoverEnabled = f.PushoverEnabled
 	feed.PushoverPriority = f.PushoverPriority
 	feed.ProxyURL = f.ProxyURL
+	feed.IPAddressFamily = f.IPAddressFamily
 	return feed
 }
 
@@ -142,5 +144,6 @@ func NewFeedForm(r *http.Request) *FeedForm {
 		PushoverEnabled:             r.FormValue("pushover_enabled") == "1",
 		PushoverPriority:            pushoverPriority,
 		ProxyURL:                    r.FormValue("proxy_url"),
+		IPAddressFamily:             normalizeIPAddressFamily(r.FormValue("ip_address_family")),
 	}
 }

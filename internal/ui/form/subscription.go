@@ -28,6 +28,7 @@ type SubscriptionForm struct {
 	BlockFilterEntryRules       string
 	KeepFilterEntryRules        string
 	ProxyURL                    string
+	IPAddressFamily             string
 	DisableHTTP2                bool
 	Crawler                     bool
 	IgnoreEntryUpdates          bool
@@ -67,6 +68,10 @@ func (s *SubscriptionForm) Validate() *locale.LocalizedError {
 
 	if s.ProxyURL != "" && !urllib.IsValidProxyURL(s.ProxyURL) {
 		return locale.NewLocalizedError("error.invalid_feed_proxy_url")
+	}
+
+	if s.IPAddressFamily != "" && !validator.IsValidIPAddressFamily(s.IPAddressFamily) {
+		return locale.NewLocalizedError("error.invalid_ip_address_family")
 	}
 
 	if s.BlockFilterEntryRules != "" {
@@ -111,5 +116,15 @@ func NewSubscriptionForm(r *http.Request) *SubscriptionForm {
 		BlockFilterEntryRules:       r.FormValue("block_filter_entry_rules"),
 		DisableHTTP2:                r.FormValue("disable_http2") == "1",
 		ProxyURL:                    r.FormValue("proxy_url"),
+		IPAddressFamily:             normalizeIPAddressFamily(r.FormValue("ip_address_family")),
 	}
+}
+
+// normalizeIPAddressFamily maps the form's "auto" choice to the empty value
+// stored in the database and keeps the explicit family selectors as-is.
+func normalizeIPAddressFamily(value string) string {
+	if value == "auto" {
+		return ""
+	}
+	return value
 }

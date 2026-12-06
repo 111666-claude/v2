@@ -637,5 +637,10 @@
     ],
     "time_elapsed.yesterday": "cha-hng",
     "tooltip.keyboard_shortcuts": "Khoài-sok khí：%s",
-    "tooltip.logged_user": "Chit-má teng-lo̍k--ê:  %s"
+    "tooltip.logged_user": "Chit-má teng-lo̍k--ê:  %s",
+    "error.invalid_ip_address_family": "Invalid IP address family, must be auto, ipv4 or ipv6.",
+    "form.feed.label.ip_address_family": "IP address family",
+    "form.feed.option.ip_address_family_auto": "Automatic (dual-stack, use the global default)",
+    "form.feed.option.ip_address_family_ipv4": "IPv4 only",
+    "form.feed.option.ip_address_family_ipv6": "IPv6 only"
 }
