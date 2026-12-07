@@ -95,6 +95,14 @@ func (r *ResponseHandler) ParseRetryDelay() time.Duration {
 	return 0
 }
 
+func (r *ResponseHandler) RetryAfter() string {
+	return r.httpResponse.Header.Get("Retry-After")
+}
+
+func (r *ResponseHandler) StatusCode() int {
+	return r.httpResponse.StatusCode
+}
+
 func (r *ResponseHandler) IsRateLimited() bool {
 	return r.httpResponse != nil && r.httpResponse.StatusCode == http.StatusTooManyRequests
 }

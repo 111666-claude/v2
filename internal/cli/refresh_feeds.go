@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"miniflux.app/v2/internal/config"
+	"miniflux.app/v2/internal/hostbackoff"
 	"miniflux.app/v2/internal/model"
 	feedHandler "miniflux.app/v2/internal/reader/handler"
 	"miniflux.app/v2/internal/storage"
@@ -18,6 +19,10 @@ func refreshFeeds(store *storage.Storage) {
 	var wg sync.WaitGroup
 
 	startTime := time.Now()
+
+	// Host-level backoff shared by the CLI refresh workers, mirroring the
+	// background worker pool.
+	hostBackoff := hostbackoff.NewTracker()
 
 	// Generate a batch of feeds for any user that has feeds to refresh.
 	jobs, err := store.NewBatchBuilder().
@@ -46,13 +51,24 @@ func refreshFeeds(store *storage.Storage) {
 		go func(workerID int) {
 			defer wg.Done()
 			for job := range jobQueue {
+				feedHost := hostbackoff.Key(job.FeedURL)
+				if hostBackoff.IsBlocked(feedHost) {
+					slog.Debug("Skipping feed: host is in rate-limit backoff",
+						slog.Int64("feed_id", job.FeedID),
+						slog.Int("worker_id", workerID),
+						slog.String("feed_host", feedHost),
+						slog.Duration("backoff_remaining", hostBackoff.Remaining(feedHost)),
+					)
+					continue
+				}
+
 				slog.Info("Refreshing feed",
 					slog.Int64("feed_id", job.FeedID),
 					slog.Int64("user_id", job.UserID),
 					slog.Int("worker_id", workerID),
 				)
 
-				if localizedError := feedHandler.RefreshFeed(store, job.UserID, job.FeedID, false); localizedError != nil {
+				if localizedError := feedHandler.RefreshFeed(store, job.UserID, job.FeedID, false, hostBackoff); localizedError != nil {
 					slog.Warn("Unable to refresh feed",
 						slog.Int64("feed_id", job.FeedID),
 						slog.Int64("user_id", job.UserID),

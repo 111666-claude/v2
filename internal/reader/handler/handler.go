@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"miniflux.app/v2/internal/config"
+	"miniflux.app/v2/internal/hostbackoff"
 	"miniflux.app/v2/internal/integration"
 	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/model"
@@ -201,7 +202,14 @@ func CreateFeed(store *storage.Storage, userID int64, feedCreationRequest *model
 }
 
 // RefreshFeed refreshes a feed.
-func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool) *locale.LocalizedErrorWrapper {
+//
+// hostBackoff is the shared host-level backoff tracker used by the background
+// worker pool. When a 429 with a Retry-After header is received, the whole
+// host is put into a bounded backoff so other subscriptions of the same host
+// are skipped by the workers. A successful response releases the host. The
+// tracker may be nil for callers that do not participate in the shared
+// scheduler state (for example one-off CLI or manual refreshes).
+func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool, hostBackoff *hostbackoff.Tracker) *locale.LocalizedErrorWrapper {
 	slog.Debug("Begin feed refresh process",
 		slog.Int64("user_id", userID),
 		slog.Int64("feed_id", feedID),
@@ -255,6 +263,17 @@ func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool
 		retryDelay := responseHandler.ParseRetryDelay()
 		calculatedNextCheckInterval := originalFeed.ScheduleNextCheck(weeklyEntryCount, retryDelay)
 
+		if hostBackoff != nil {
+			feedHost := hostbackoff.Key(originalFeed.FeedURL)
+			hostBackoff.ObserveResponse(originalFeed.FeedURL, responseHandler.StatusCode(), responseHandler.RetryAfter())
+
+			slog.Warn("Host rate-limited; pausing all subscriptions of this host",
+				slog.String("feed_url", originalFeed.FeedURL),
+				slog.String("feed_host", feedHost),
+				slog.Duration("host_backoff_remaining", hostBackoff.Remaining(feedHost)),
+			)
+		}
+
 		slog.Warn("Feed is rate limited",
 			slog.String("feed_url", originalFeed.FeedURL),
 			slog.Int("retry_delay_in_seconds", int(retryDelay.Seconds())),
@@ -271,6 +290,12 @@ func RefreshFeed(store *storage.Storage, userID, feedID int64, forceRefresh bool
 			slog.Any("error", localizedError.Error()),
 		)
 		return getTranslatedLocalizedError(store, userID, originalFeed, localizedError)
+	}
+
+	// The HTTP fetch succeeded (including 304 Not Modified): the host is
+	// healthy again, so any host-level backoff is released immediately.
+	if hostBackoff != nil {
+		hostBackoff.ObserveResponse(originalFeed.FeedURL, responseHandler.StatusCode(), responseHandler.RetryAfter())
 	}
 
 	if store.AnotherFeedURLExists(userID, originalFeed.ID, responseHandler.EffectiveURL()) {
