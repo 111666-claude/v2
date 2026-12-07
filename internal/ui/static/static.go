@@ -124,6 +124,7 @@ func GenerateJavascriptBundles(webauthnEnabled bool) error {
 			"js/touch_handler.js",
 			"js/keyboard_handler.js",
 			"js/app.js",
+			"js/annotation_handler.js",
 		},
 		"service-worker": {
 			"js/service_worker.js",

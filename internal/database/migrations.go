@@ -1590,4 +1590,41 @@ var migrations = [...]func(tx *sql.Tx) error{
 		_, err = tx.Exec(sql)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		// User-private quote highlights and notes attached to a single entry.
+		// The anchor stores the article body version, the normalized text range
+		// and a checksum of the quote so a re-fetched body can be re-located
+		// (or flagged as pending confirmation). Both foreign keys cascade:
+		// deleting an entry (feed removal, history flush, archiving) or a user
+		// removes the associated annotations automatically.
+		_, err = tx.Exec(`
+			CREATE TABLE entry_annotations (
+				id BIGSERIAL PRIMARY KEY,
+				user_id BIGINT NOT NULL,
+				entry_id BIGINT NOT NULL,
+				quote text NOT NULL CHECK (quote <> ''),
+				note text NOT NULL DEFAULT '',
+				content_version text NOT NULL,
+				quote_checksum text NOT NULL,
+				start_offset BIGINT NOT NULL CHECK (start_offset >= 0),
+				end_offset BIGINT NOT NULL CHECK (end_offset > start_offset),
+				prefix_context text NOT NULL DEFAULT '',
+				suffix_context text NOT NULL DEFAULT '',
+				status text NOT NULL DEFAULT 'active'
+					CHECK (status IN ('active', 'pending')),
+				version BIGINT NOT NULL DEFAULT 1,
+				created_at timestamp with time zone NOT NULL DEFAULT now(),
+				updated_at timestamp with time zone NOT NULL DEFAULT now(),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
+			);
+
+			CREATE INDEX entry_annotations_user_entry_idx
+				ON entry_annotations (user_id, entry_id);
+
+			CREATE INDEX entry_annotations_entry_idx
+				ON entry_annotations (entry_id);
+		`)
+		return err
+	},
 }

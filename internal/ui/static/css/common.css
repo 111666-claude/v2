@@ -1432,3 +1432,272 @@ footer .elevator {
 .pagination-entry-top .elevator {
     display: none;
 }
+
+/* Private entry annotations (highlights and notes) */
+.entry-annotations {
+    margin: 24px 0 8px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hr-border-color);
+}
+
+.entry-annotations-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.15em;
+    margin-bottom: 6px;
+}
+
+.entry-annotations-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5em;
+    height: 1.5em;
+    padding: 0 0.4em;
+    border-radius: 999px;
+    font-size: 0.75em;
+    font-weight: 600;
+    background: var(--table-th-background);
+    border: 1px solid var(--table-border-color);
+    color: var(--title-color);
+}
+
+.entry-annotations-hint {
+    color: var(--counter-color);
+    font-size: 0.85em;
+    margin-bottom: 14px;
+}
+
+.annotation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.annotation-card {
+    border: 1px solid var(--table-border-color);
+    border-radius: 8px;
+    background: var(--panel-background, var(--table-th-background));
+    padding: 12px 14px;
+}
+
+.annotation-card.annotation-status-pending {
+    border-color: rgba(217, 119, 6, 0.55);
+    box-shadow: inset 3px 0 0 rgba(217, 119, 6, 0.8);
+}
+
+.annotation-card-flash {
+    outline: 2px solid var(--link-color);
+    outline-offset: 2px;
+    transition: outline-color 0.4s ease;
+}
+
+.annotation-card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.annotation-status-badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.75em;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.annotation-status-badge-active {
+    color: #1a7f37;
+    background: rgba(26, 127, 55, 0.12);
+    border-color: rgba(26, 127, 55, 0.35);
+}
+
+.annotation-status-badge-pending {
+    color: #9a5b06;
+    background: rgba(217, 119, 6, 0.14);
+    border-color: rgba(217, 119, 6, 0.45);
+}
+
+.annotation-updated-at {
+    color: var(--counter-color);
+    font-size: 0.78em;
+}
+
+.annotation-card-actions {
+    margin-left: auto;
+    display: inline-flex;
+    gap: 4px;
+}
+
+.annotation-card-actions .page-button {
+    padding: 4px 8px;
+    font-size: 0.85em;
+}
+
+.annotation-quote {
+    margin: 0 0 8px;
+    padding: 6px 12px;
+    border-left: 3px solid var(--category-border-color, #d5d458);
+    color: var(--entry-content-quote-color, var(--body-color));
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.annotation-note-view {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.95em;
+}
+
+.annotation-note-empty {
+    color: var(--counter-color);
+    font-style: italic;
+}
+
+.annotation-note-form {
+    margin-top: 8px;
+}
+
+.annotation-note-label {
+    display: block;
+    font-size: 0.85em;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--title-color);
+}
+
+.annotation-note-form textarea,
+.annotation-dialog textarea {
+    width: 100%;
+    min-height: 72px;
+    padding: 8px 10px;
+    border: var(--input-border, 1px solid #ccc);
+    border-radius: 6px;
+    background: var(--input-background, #fff);
+    color: var(--input-color, var(--body-color));
+    font: inherit;
+    resize: vertical;
+}
+
+.annotation-note-form textarea:focus,
+.annotation-dialog textarea:focus {
+    outline: none;
+    border-color: var(--input-focus-border-color, rgba(82, 168, 236, 0.8));
+    box-shadow: var(--input-focus-box-shadow, 0 0 8px rgba(82, 168, 236, 0.3));
+}
+
+.annotation-form-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.annotation-selection-toolbar {
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--button-primary-background, #4d90fe);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.annotation-selection-toolbar .annotation-create-selection {
+    border: 0;
+    background: transparent;
+    color: var(--button-primary-color, #fff);
+    padding: 6px 12px;
+    font-size: 0.9em;
+    cursor: pointer;
+}
+
+.annotation-selection-toolbar .annotation-create-selection:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+}
+
+.annotation-dialog {
+    width: min(92vw, 560px);
+    max-width: none;
+    margin: auto;
+    padding: 20px;
+    border: 1px solid var(--table-border-color);
+    border-radius: 12px;
+    background: var(--modal-background, var(--body-background));
+    color: var(--modal-color, var(--body-color));
+    box-shadow: var(--modal-box-shadow, 0 10px 40px rgba(0, 0, 0, 0.35));
+}
+
+.annotation-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.annotation-dialog h3 {
+    margin-bottom: 12px;
+}
+
+.annotation-dialog-quote {
+    max-height: 140px;
+    overflow: auto;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-left: 3px solid var(--category-border-color, #d5d458);
+    background: var(--table-th-background);
+    border-radius: 0 6px 6px 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.92em;
+}
+
+.entry-content mark.annotation-mark {
+    background: rgba(255, 196, 0, 0.32);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 1px;
+    cursor: pointer;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+.entry-content mark.annotation-mark:hover {
+    background: rgba(255, 196, 0, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+    .annotation-status-badge-active {
+        color: #56d364;
+        background: rgba(86, 211, 100, 0.14);
+        border-color: rgba(86, 211, 100, 0.4);
+    }
+
+    .annotation-status-badge-pending {
+        color: #fbbf24;
+        background: rgba(251, 191, 36, 0.14);
+        border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .entry-content mark.annotation-mark {
+        background: rgba(255, 196, 0, 0.28);
+    }
+}
+
+@media (max-width: 600px) {
+    .annotation-card {
+        padding: 10px 12px;
+    }
+
+    .annotation-card-actions {
+        margin-left: 0;
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .annotation-card-flash,
+    .entry-content mark.annotation-mark {
+        transition: none;
+    }
+}

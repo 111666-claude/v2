@@ -287,6 +287,92 @@
         {{ safeHTML .entry.Content }}
     {{ end }}
 </article>
+
+{{ if .user }}
+<section class="entry-annotations" id="entry-annotations"
+    data-entry-id="{{ .entry.ID }}"
+    data-list-url="{{ routePath "/entry/annotation/%d" .entry.ID }}"
+    data-create-url="{{ routePath "/entry/annotation/%d" .entry.ID }}"
+    data-update-url="{{ routePath "/annotation" }}"
+    data-note-empty="{{ t "entry.annotations.note_empty" }}"
+    data-saved-message="{{ t "entry.annotations.saved" }}"
+    data-updated-message="{{ t "entry.annotations.updated" }}"
+    data-deleted-message="{{ t "entry.annotations.deleted" }}"
+    data-conflict-message="{{ t "entry.annotations.conflict" }}"
+    aria-labelledby="entry-annotations-title">
+    <h2 id="entry-annotations-title" class="entry-annotations-heading">
+        {{ t "entry.annotations.title" }}
+        <span class="entry-annotations-count" data-annotation-count>{{ len .annotations }}</span>
+    </h2>
+    <p class="entry-annotations-hint">{{ t "entry.annotations.hint" }}</p>
+    <div class="annotation-list" data-annotation-list>
+        {{ range .annotations }}
+        <article class="annotation-card annotation-status-{{ .Status }}"
+                 data-annotation-id="{{ .ID }}"
+                 data-version="{{ .Version }}"
+                 data-status="{{ .Status }}"
+                 data-quote="{{ .Quote }}"
+                 data-note="{{ .Note }}"
+                 data-prefix="{{ .PrefixContext }}"
+                 data-suffix="{{ .SuffixContext }}">
+            <div class="annotation-card-head">
+                <span class="annotation-status-badge annotation-status-badge-{{ .Status }}">
+                    {{ if eq .Status "pending" }}{{ t "entry.annotations.status_pending" }}{{ else }}{{ t "entry.annotations.status_active" }}{{ end }}
+                </span>
+                <time class="annotation-updated-at" datetime="{{ isodate .UpdatedAt }}" title="{{ isodate .UpdatedAt }}">{{ isodate .UpdatedAt }}</time>
+                <span class="annotation-card-actions">
+                    <button type="button" class="page-button annotation-edit-button" data-annotation-edit
+                        title="{{ t "entry.annotations.edit_title" }}">
+                        {{ icon "edit" }}<span class="icon-label">{{ t "action.edit" }}</span>
+                    </button>
+                    <button type="button" class="page-button annotation-delete-button" data-annotation-delete
+                        data-url="{{ routePath "/annotation/%d" .ID }}"
+                        data-label-question="{{ t "entry.annotations.confirm_delete" }}"
+                        data-label-yes="{{ t "confirm.yes" }}"
+                        data-label-no="{{ t "confirm.no" }}"
+                        data-label-loading="{{ t "confirm.loading" }}"
+                        title="{{ t "entry.annotations.delete_title" }}">
+                        {{ icon "delete" }}<span class="icon-label">{{ t "action.remove" }}</span>
+                    </button>
+                </span>
+            </div>
+            <blockquote class="annotation-quote">{{ .Quote }}</blockquote>
+            <div class="annotation-note-view" data-annotation-note-view>
+                {{ if .Note }}{{ .Note }}{{ else }}<span class="annotation-note-empty">{{ t "entry.annotations.note_empty" }}</span>{{ end }}
+            </div>
+            <form class="annotation-note-form" data-annotation-form hidden>
+                <label class="annotation-note-label" for="annotation-note-input-{{ .ID }}">{{ t "entry.annotations.note_label" }}</label>
+                <textarea id="annotation-note-input-{{ .ID }}" name="note" rows="3" maxlength="10000">{{ .Note }}</textarea>
+                <div class="annotation-form-actions">
+                    <button type="submit" class="page-button" data-annotation-save
+                        data-label-loading="{{ t "entry.state.saving" }}">{{ t "action.save" }}</button>
+                    <button type="button" class="page-button" data-annotation-cancel>{{ t "action.cancel" }}</button>
+                </div>
+            </form>
+        </article>
+        {{ end }}
+    </div>
+</section>
+
+<div id="annotation-selection-toolbar" class="annotation-selection-toolbar" hidden>
+    <button type="button" class="page-button annotation-create-selection" id="annotation-create-button">
+        {{ icon "star" }}<span class="icon-label">{{ t "entry.annotations.create" }}</span>
+    </button>
+</div>
+
+<dialog id="annotation-create-dialog" class="annotation-dialog" closedby="any">
+    <form id="annotation-create-form" method="dialog">
+        <h3>{{ t "entry.annotations.dialog_title" }}</h3>
+        <blockquote class="annotation-dialog-quote" data-annotation-draft-quote></blockquote>
+        <label class="annotation-note-label" for="annotation-draft-note">{{ t "entry.annotations.note_label" }}</label>
+        <textarea id="annotation-draft-note" rows="4" maxlength="10000" placeholder="{{ t "entry.annotations.note_placeholder" }}"></textarea>
+        <div class="annotation-form-actions">
+            <button type="submit" class="page-button" id="annotation-create-save">{{ t "action.save" }}</button>
+            <button type="button" class="page-button" id="annotation-dialog-cancel">{{ t "action.cancel" }}</button>
+        </div>
+    </form>
+</dialog>
+{{ end }}
 {{ if .entry.Enclosures }}
 <details class="entry-enclosures">
     <summary>{{ t "page.entry.attachments" }} ({{ len .entry.Enclosures }})</summary>

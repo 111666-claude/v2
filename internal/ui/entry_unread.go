@@ -94,5 +94,7 @@ func (h *handler) showUnreadEntryPage(w http.ResponseWriter, r *http.Request) {
 	view.Set("countErrorFeeds", navMetadata.CountErrorFeeds)
 	view.Set("hasSaveEntry", navMetadata.HasSaveEntry)
 
+	view.Set("annotations", h.entryAnnotations(user.ID, entry.ID))
+
 	view.HTML(w, r, "entry")
 }

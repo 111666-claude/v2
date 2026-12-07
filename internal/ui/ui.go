@@ -105,6 +105,12 @@ func Serve(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("POST /entry/download/{entryID}", handler.fetchContent)
 	mux.HandleFunc("POST /entry/star/{entryID}", handler.toggleStarred)
 
+	// Private per-entry annotations (highlights + notes), owner session only.
+	mux.HandleFunc("GET /entry/annotation/{entryID}", handler.getEntryAnnotations)
+	mux.HandleFunc("POST /entry/annotation/{entryID}", handler.createEntryAnnotation)
+	mux.HandleFunc("PUT /annotation/{annotationID}", handler.updateAnnotation)
+	mux.HandleFunc("DELETE /annotation/{annotationID}", handler.deleteAnnotation)
+
 	// Media proxy.
 	mux.HandleFunc("GET /proxy/{encodedDigest}/{encodedURL}", handler.mediaProxy)
 
